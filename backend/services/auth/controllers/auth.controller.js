@@ -20,12 +20,12 @@ const login = async (req, res) => {
         }
 
         const sessionID = crypto.randomUUID();
-        await redis.set(`session:${sessionID}`,{json: JSON.stringify({ 
+        await redis.set(`session:${sessionID}`, JSON.stringify({
             userId: user._id ,
             name: user.name,
             email: user.email,
             avatar: user.avatar
-        })}, 'EX', 3 * 24 * 60 * 60); // 3 days expiration
+        }), 'EX', 3 * 24 * 60 * 60); // 3 days expiration
         
         res.cookie("sessionID", sessionID, {
             httpOnly: true,
