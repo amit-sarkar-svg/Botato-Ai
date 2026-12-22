@@ -1,10 +1,11 @@
+import "dotenv/config";
 import express from "express";
-import dotenv from "dotenv";
 import proxy from "express-http-proxy";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import protect from "./middleware/auth.middleware.js";
+import getCurrentUser from "./controllers/user.controller.js";
 
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 8000;
@@ -18,7 +19,7 @@ app.use(cors({
 }));
 
 app.use(
-  "/auth",
+  "/api/auth",
   proxy(process.env.Auth_SERVICE, {
     proxyReqPathResolver: (req) => {
       const queryIndex = req.url.indexOf("?");
@@ -29,6 +30,8 @@ app.use(
     },
   })
 );
+
+app.use("/api/me", protect, getCurrentUser);
 
 app.listen(PORT, () => {
   console.log(`Gateway server is running on port ${PORT}`);

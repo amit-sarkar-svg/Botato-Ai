@@ -1,0 +1,142 @@
+.botato-login-page,
+.botato-login-page * {
+  box-sizing: border-box;
+}
+
+.botato-login-page {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background:
+    radial-gradient(
+      ellipse at top left,
+      #e0eaff 0%,
+      transparent 40%
+    ),
+    radial-gradient(
+      ellipse at bottom right,
+      #ede5ff 0%,
+      transparent 40%
+    ),
+    #f5f7fb;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.botato-login-card {
+  width: 360px;
+  max-width: 100%;
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  box-shadow: 0 8px 40px rgba(15, 23, 42, 0.08);
+  text-align: left;
+  animation: botatoEnter 0.3s ease-out;
+}
+
+.botato-login-card h1 {
+  margin: 0 0 7px;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.5px;
+  color: #0f172a;
+  text-align: left;
+}
+
+.botato-login-card p {
+  margin: 0 0 20px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #64748b;
+  text-align: left;
+}
+
+.botato-google-button {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 45px;
+  padding: 0 16px;
+  margin: 0;
+  background: #0f172a;
+  color: #ffffff;
+  border: 1px solid #1e293b;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.botato-google-button:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+.botato-google-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.botato-google-button:focus-visible {
+  outline: 2px solid #64748b;
+  outline-offset: 3px;
+}
+
+.botato-google-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.botato-google-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.botato-spinner {
+  width: 17px;
+  height: 17px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: botatoSpin 0.7s linear infinite;
+}
+
+@keyframes botatoSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes botatoEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botato-login-card {
+    animation: none;
+  }
+
+  .botato-google-button {
+    transition: none;
+  }
+}
