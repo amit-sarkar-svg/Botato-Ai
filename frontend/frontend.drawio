@@ -1,0 +1,138 @@
+<mxfile host="65bd71144e">
+    <diagram name="01 Refresh" id="01-refresh">
+        <mxGraphModel dx="1723" dy="874" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="910" background="#FFFFFF" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="header" parent="1" style="fillColor=#142C4A;strokeColor=none;fontColor=#FFFFFF;fontSize=27;align=left;spacingLeft=24;html=1;fontFamily=Helvetica;" value="&lt;b&gt;Frontend   /   Restoring a session&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot; color=&quot;#CAD9F0&quot;&gt;01    Start at main.jsx. The login card stays hidden until the app finishes checking the session.&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="96" width="1248" x="36" y="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="note" parent="1" style="fillColor=#F0F4F9;strokeColor=none;fontColor=#243E60;fontSize=16;align=left;spacingLeft=20;html=1;fontFamily=Helvetica;" value="&lt;b&gt;Home.jsx&lt;/b&gt;  ·  Only null shows the login card. Both undefined and a user object return null from the component." vertex="1">
+                    <mxGeometry height="60" width="1248" x="36" y="820" as="geometry"/>
+                </mxCell>
+                <mxCell id="mount" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;01   main.jsx&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Provider supplies the Redux store&lt;br&gt;userdata starts as undefined&lt;br&gt;The login card stays hidden" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="app" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;02   App.jsx&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;useEffect runs on mount&lt;br&gt;Calls getCurrentUser()&lt;br&gt;Cleanup ignores late results" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="me" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;03   GET /api/me&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Axios includes credentials&lt;br&gt;10 second timeout&lt;br&gt;Does the response include user?" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="firebase" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FFF3D9;strokeColor=#915508;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#915508&quot; style=&quot;font-size:19px&quot;&gt;04   authStateReady()&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Wait for Firebase to restore&lt;br&gt;the saved Google sign-in&lt;br&gt;Is auth.currentUser present?" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="renew" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FFF3D9;strokeColor=#915508;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#915508&quot; style=&quot;font-size:19px&quot;&gt;05   createSession(user)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Read a Firebase ID token&lt;br&gt;POST /api/auth/login&lt;br&gt;15 second request timeout" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="ok" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;Existing session&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Return data.user directly&lt;br&gt;Skip the Google popup&lt;br&gt;Skip the login request" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="user" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;Signed in&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Dispatch setUser(user)&lt;br&gt;Home hides the card&lt;br&gt;No dashboard is rendered yet" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="none" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#F1F4F8;strokeColor=#475975;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#475975&quot; style=&quot;font-size:19px&quot;&gt;No Firebase user&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;getCurrentUser returns null&lt;br&gt;App dispatches setUser(null)" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="login" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;Show Google sign-in&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Home reads userdata === null&lt;br&gt;Manual sign-in is available&lt;br&gt;See page 02" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="mount-app" edge="1" parent="1" source="mount" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="app" value="Render">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="app-me" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="me" value="Check session">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="me-ok" edge="1" parent="1" source="me" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#087360;fontColor=#087360;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="ok" value="User returned">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="me-firebase" edge="1" parent="1" source="me" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#915508;fontColor=#915508;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.8;entryX=1;entryY=0.22;" target="firebase" value="No usable user">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ok-user" edge="1" parent="1" source="ok" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#087360;fontColor=#087360;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="user" value="Use session">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="firebase-none" edge="1" parent="1" source="firebase" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="none" value="No">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="none-login" edge="1" parent="1" source="none" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="login" value="Signed out">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="firebase-renew" edge="1" parent="1" source="firebase" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#915508;fontColor=#915508;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="renew" value="Yes">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="renew-user" edge="1" parent="1" source="renew" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#087360;fontColor=#087360;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="user" value="Success">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="renew-login" edge="1" parent="1" source="renew" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#A8353A;fontColor=#A8353A;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="login" value="Error → null">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram name="02 Google login" id="02-google-login">
+        <mxGraphModel dx="1723" dy="874" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="910" background="#FFFFFF" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="header" parent="1" style="fillColor=#142C4A;strokeColor=none;fontColor=#FFFFFF;fontSize=27;align=left;spacingLeft=24;html=1;fontFamily=Helvetica;" value="&lt;b&gt;Frontend   /   Manual Google sign-in&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot; color=&quot;#CAD9F0&quot;&gt;02    Home.jsx owns the button. The same createSession helper also runs during silent recovery.&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="96" width="1248" x="36" y="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="note" parent="1" style="fillColor=#F0F4F9;strokeColor=none;fontColor=#243E60;fontSize=16;align=left;spacingLeft=20;html=1;fontFamily=Helvetica;" value="&lt;b&gt;After either outcome&lt;/b&gt;  ·  The finally block resets isSigningIn. Closing the Google popup voluntarily does not show an error." vertex="1">
+                    <mxGeometry height="60" width="1248" x="36" y="820" as="geometry"/>
+                </mxCell>
+                <mxCell id="click" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;01   Continue with Google&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Home.jsx → googleSignIn()&lt;br&gt;Clear the previous error&lt;br&gt;Disable the button" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="popup" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FFF3D9;strokeColor=#915508;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#915508&quot; style=&quot;font-size:19px&quot;&gt;02   signInWithPopup&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;utils/firebase.js supplies auth&lt;br&gt;and GoogleAuthProvider&lt;br&gt;Wait for the account selection" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="token" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FFF3D9;strokeColor=#915508;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#915508&quot; style=&quot;font-size:19px&quot;&gt;03   createSession&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;src/feature/getCurrentUser.js&lt;br&gt;firebaseUser.getIdToken()&lt;br&gt;Read the Firebase ID token" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="post" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;04   Axios request&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;POST /api/auth/login&lt;br&gt;JSON body with token&lt;br&gt;Credentials enabled" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="reply" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;05   Login response&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Browser handles Set-Cookie&lt;br&gt;Helper checks data.user&lt;br&gt;Missing user triggers an error" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="done" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;06   Redux update&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;dispatch(setUser(user))&lt;br&gt;useSelector reads the new user&lt;br&gt;The login card disappears" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="failure" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FDECEB;strokeColor=#A8353A;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#A8353A&quot; style=&quot;font-size:19px&quot;&gt;If any step throws&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Popup, token or API failure&lt;br&gt;Home catches the error&lt;br&gt;No user is dispatched" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="message" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FDECEB;strokeColor=#A8353A;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#A8353A&quot; style=&quot;font-size:19px&quot;&gt;Show the reason&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;loginError contains the status&lt;br&gt;or Firebase error code&lt;br&gt;A closed popup stays quiet" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="retry" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;Ready to try again&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;isSigningIn returns to false&lt;br&gt;The button is enabled again&lt;br&gt;The card remains visible" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="click-popup" edge="1" parent="1" source="click" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="popup" value="Open popup">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="popup-token" edge="1" parent="1" source="popup" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="token" value="Firebase user">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="token-post" edge="1" parent="1" source="token" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="post" value="ID token">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="post-reply" edge="1" parent="1" source="post" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#087360;fontColor=#087360;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="reply" value="Success">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="reply-done" edge="1" parent="1" source="reply" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#2559AC;fontColor=#2559AC;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="done" value="User">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="post-failure" edge="1" parent="1" source="post" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#A8353A;fontColor=#A8353A;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="failure" value="Failure">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="failure-message" edge="1" parent="1" source="failure" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#A8353A;fontColor=#A8353A;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="message" value="Catch">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="message-retry" edge="1" parent="1" source="message" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="retry" value="Finally">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
