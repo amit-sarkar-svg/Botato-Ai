@@ -1,0 +1,140 @@
+<mxfile host="65bd71144e">
+    <diagram name="01 Create session" id="01-create-session">
+        <mxGraphModel dx="1688" dy="874" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="910" background="#FFFFFF" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="header" parent="1" style="fillColor=#142C4A;strokeColor=none;fontColor=#FFFFFF;fontSize=27;align=left;spacingLeft=24;html=1;fontFamily=Helvetica;" value="&lt;b&gt;Backend   /   Creating a session&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot; color=&quot;#CAD9F0&quot;&gt;01    Follow the numbered steps from the public gateway to the auth controller and back to the browser.&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="96" width="1248" x="36" y="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="note" parent="1" style="fillColor=#F0F4F9;strokeColor=none;fontColor=#243E60;fontSize=16;align=left;spacingLeft=20;html=1;fontFamily=Helvetica;" value="&lt;b&gt;Failure path&lt;/b&gt;  ·  The login catch block currently returns HTTP 500 for token, MongoDB and Redis errors. No login cookie is issued on those failures." vertex="1">
+                    <mxGeometry height="60" width="1248" x="36" y="820" as="geometry"/>
+                </mxCell>
+                <mxCell id="gateway" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;01   Gateway   ·   8000&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;POST /api/auth/login&lt;br&gt;CORS + cookie parser&lt;br&gt;Proxy strips /api/auth" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="router" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;02   Auth service   ·   8001&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;express.json() reads the body&lt;br&gt;routes/auth.route.js&lt;br&gt;POST /login → login" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="verify" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FFF3D9;strokeColor=#915508;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#915508&quot; style=&quot;font-size:19px&quot;&gt;03   Firebase Admin&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;verifyIdToken(req.body.token)&lt;br&gt;Read decodedToken.uid&lt;br&gt;Use it as firebaseId" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="find" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#F1ECFF;strokeColor=#6540AB;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#6540AB&quot; style=&quot;font-size:19px&quot;&gt;04   MongoDB lookup&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;User.findOne({ firebaseId })&lt;br&gt;Existing profile or new account?" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="create" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#F1ECFF;strokeColor=#6540AB;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#6540AB&quot; style=&quot;font-size:19px&quot;&gt;05   Create if absent&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;User.create saves firebaseId,&lt;br&gt;name, email and avatar&lt;br&gt;MongoDB assigns _id" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="uuid" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;06   Generate session ID&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;crypto.randomUUID()&lt;br&gt;Use the same UUID for the&lt;br&gt;Redis key and the cookie" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="redis" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#F1ECFF;strokeColor=#6540AB;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#6540AB&quot; style=&quot;font-size:19px&quot;&gt;07   Redis SET&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Key = session:&amp;lt;UUID&amp;gt;&lt;br&gt;JSON userId, name, email, avatar&lt;br&gt;EX 259200 seconds" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="cookie" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;08   Set-Cookie&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;sessionID = UUID&lt;br&gt;HttpOnly · SameSite Strict&lt;br&gt;3 days · secure false in dev" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="reply" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;09   Browser response&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;200 with message and user&lt;br&gt;Proxy relays response headers&lt;br&gt;Browser stores eligible cookie" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="gateway-router" edge="1" parent="1" source="gateway" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="router" value="Forward /login">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="router-verify" edge="1" parent="1" source="router" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="verify" value="Token">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="verify-find" edge="1" parent="1" source="verify" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="find" value="Verified UID">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="find-create" edge="1" parent="1" source="find" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6540AB;fontColor=#6540AB;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="create" value="New user">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="create-uuid" edge="1" parent="1" source="create" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="uuid" value="Saved user">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="find-uuid" edge="1" parent="1" source="find" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#087360;fontColor=#087360;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.85;entryY=1;exitPerimeter=1;entryPerimeter=1;" target="uuid" value="Existing user">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="1126" y="612"/>
+                            <mxPoint x="299" y="612"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="uuid-redis" edge="1" parent="1" source="uuid" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#6540AB;fontColor=#6540AB;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="redis" value="Write snapshot">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="redis-cookie" edge="1" parent="1" source="redis" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="cookie" value="Stored">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="cookie-reply" edge="1" parent="1" source="cookie" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="reply" value="Via gateway">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+    <diagram name="02 Read session" id="02-read-session">
+        <mxGraphModel dx="1688" dy="874" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="910" background="#FFFFFF" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="header" parent="1" style="fillColor=#142C4A;strokeColor=none;fontColor=#FFFFFF;fontSize=27;align=left;spacingLeft=24;html=1;fontFamily=Helvetica;" value="&lt;b&gt;Backend   /   Reading a session&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:16px&quot; color=&quot;#CAD9F0&quot;&gt;02    GET /api/me stays in the gateway. Follow the middle column to see why the request succeeds or fails.&lt;/font&gt;" vertex="1">
+                    <mxGeometry height="96" width="1248" x="36" y="28" as="geometry"/>
+                </mxCell>
+                <mxCell id="note" parent="1" style="fillColor=#F0F4F9;strokeColor=none;fontColor=#243E60;fontSize=16;align=left;spacingLeft=20;html=1;fontFamily=Helvetica;" value="&lt;b&gt;Separate logout route&lt;/b&gt;  ·  GET /api/auth/logout forwards to /logout. The auth service still needs cookie parsing and the UI has no logout action." vertex="1">
+                    <mxGeometry height="60" width="1248" x="36" y="820" as="geometry"/>
+                </mxCell>
+                <mxCell id="get" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;01   GET /api/me&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Axios sends eligible cookies&lt;br&gt;Gateway reads req.cookies&lt;br&gt;No call to the auth service" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="guard" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;02   protect middleware&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;gateway/middleware/&lt;br&gt;auth.middleware.js&lt;br&gt;Is sessionID present?" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="missing" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FDECEB;strokeColor=#A8353A;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#A8353A&quot; style=&quot;font-size:19px&quot;&gt;401   Missing cookie&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;No session ID found&lt;br&gt;Check Set-Cookie and the&lt;br&gt;next request’s Cookie header" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="164" as="geometry"/>
+                </mxCell>
+                <mxCell id="redis" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#F1ECFF;strokeColor=#6540AB;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#6540AB&quot; style=&quot;font-size:19px&quot;&gt;03   Redis GET&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Read session:&amp;lt;sessionID&amp;gt;&lt;br&gt;Is a session record available?&lt;br&gt;Expiry is unchanged" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="expired" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FDECEB;strokeColor=#A8353A;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#A8353A&quot; style=&quot;font-size:19px&quot;&gt;401   Missing record&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Invalid session ID&lt;br&gt;Expired, deleted or absent key&lt;br&gt;Check the shared Redis target" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="err" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FDECEB;strokeColor=#A8353A;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#A8353A&quot; style=&quot;font-size:19px&quot;&gt;500   Session check failed&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Unexpected middleware error&lt;br&gt;Check Redis connectivity&lt;br&gt;and gateway logs" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="403" as="geometry"/>
+                </mxCell>
+                <mxCell id="parse" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#E3F6F1;strokeColor=#087360;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#087360&quot; style=&quot;font-size:19px&quot;&gt;04   JSON.parse&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Decode the stored snapshot&lt;br&gt;Assign it to req.user&lt;br&gt;Call next() on success" vertex="1">
+                    <mxGeometry height="134" width="300" x="510" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="bad" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#FDECEB;strokeColor=#A8353A;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#A8353A&quot; style=&quot;font-size:19px&quot;&gt;401   Invalid data&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;Stored value is malformed&lt;br&gt;Old [object Object] values&lt;br&gt;cannot be parsed as JSON" vertex="1">
+                    <mxGeometry height="134" width="300" x="976" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="success" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=6;html=1;fontFamily=Helvetica;" value="&lt;b&gt;&lt;font color=&quot;#2559AC&quot; style=&quot;font-size:19px&quot;&gt;200   Current user&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;br&gt;controllers/user.controller.js&lt;br&gt;Returns { user: req.user }&lt;br&gt;No MongoDB query needed" vertex="1">
+                    <mxGeometry height="134" width="300" x="44" y="642" as="geometry"/>
+                </mxCell>
+                <mxCell id="get-guard" edge="1" parent="1" source="get" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#475975;fontColor=#475975;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="guard" value="Read cookie">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="guard-missing" edge="1" parent="1" source="guard" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#A8353A;fontColor=#A8353A;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="missing" value="No">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="guard-redis" edge="1" parent="1" source="guard" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#087360;fontColor=#087360;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="redis" value="Yes">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="redis-expired" edge="1" parent="1" source="redis" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#A8353A;fontColor=#A8353A;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="expired" value="No record">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="redis-err" edge="1" parent="1" source="redis" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#A8353A;fontColor=#A8353A;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="err" value="Read error">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="redis-parse" edge="1" parent="1" source="redis" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#087360;fontColor=#087360;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="parse" value="Record found">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="parse-bad" edge="1" parent="1" source="parse" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#A8353A;fontColor=#A8353A;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="bad" value="Invalid JSON">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="parse-success" edge="1" parent="1" source="parse" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;endArrow=block;endFill=1;strokeColor=#087360;fontColor=#087360;fontSize=14;fontStyle=1;labelBackgroundColor=#FFFFFF;" target="success" value="Valid JSON">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

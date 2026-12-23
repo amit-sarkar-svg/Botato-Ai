@@ -31,6 +31,13 @@ app.use(
   })
 );
 
+app.use(
+  "/api/chat", protect,
+  proxyWithHeaders(process.env.Chat_SERVICE, {
+    "Authorization": `Bearer ${req.cookies.token}`
+  })
+);
+
 app.use("/api/me", protect, getCurrentUser);
 
 app.listen(PORT, () => {
