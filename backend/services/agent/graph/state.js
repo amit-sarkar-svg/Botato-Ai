@@ -1,0 +1,9 @@
+import { Annotation } from "@langchain/langgraph";
+
+const agentState = Annotation.Root({
+    prompt: Annotation(),
+    ai_response: Annotation(),
+    agent: Annotation()
+})
+
+export default agentState

@@ -1,8 +1,9 @@
-import "dotenv/config";
+import dotenv  from "dotenv";
 import express from "express";
 import connectDB from "./config/db.js";
 import router from "./routes/chat.route.js";
 
+dotenv.config();
 
 const app = express();
 app.use(express.json());
