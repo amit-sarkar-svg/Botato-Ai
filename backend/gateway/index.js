@@ -18,9 +18,20 @@ app.use(cors({
   credentials: true,
 }));
 
-app.use(
-  "/api/auth",
+app.use("/api/auth",
   proxy(process.env.Auth_SERVICE, {
+    proxyReqPathResolver: (req) => {
+      const queryIndex = req.url.indexOf("?");
+      const path = queryIndex === -1 ? req.url : req.url.slice(0, queryIndex);
+      const query = queryIndex === -1 ? "" : req.url.slice(queryIndex);
+
+      return (path === "/" ? "/login" : path) + query;
+    },
+  })
+);
+
+app.use("/api/agent", protect,
+  proxy(process.env.Agent_SERVICE, {
     proxyReqPathResolver: (req) => {
       const queryIndex = req.url.indexOf("?");
       const path = queryIndex === -1 ? req.url : req.url.slice(0, queryIndex);
