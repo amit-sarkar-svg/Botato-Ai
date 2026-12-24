@@ -3,6 +3,7 @@ import express from "express";
 import proxy from "express-http-proxy";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import proxyWithHeaders from "./utils/proxyWithHeaders.js";
 import protect from "./middleware/auth.middleware.js";
 import getCurrentUser from "./controllers/user.controller.js";
 
@@ -30,24 +31,8 @@ app.use("/api/auth",
   })
 );
 
-app.use("/api/agent", protect,
-  proxy(process.env.Agent_SERVICE, {
-    proxyReqPathResolver: (req) => {
-      const queryIndex = req.url.indexOf("?");
-      const path = queryIndex === -1 ? req.url : req.url.slice(0, queryIndex);
-      const query = queryIndex === -1 ? "" : req.url.slice(queryIndex);
-
-      return (path === "/" ? "/login" : path) + query;
-    },
-  })
-);
-
-app.use(
-  "/api/chat", protect,
-  proxyWithHeaders(process.env.Chat_SERVICE, {
-    "Authorization": `Bearer ${req.cookies.token}`
-  })
-);
+app.use("/api/agent", protect, proxyWithHeaders(process.env.Agent_SERVICE));
+app.use("/api/chat", protect, proxyWithHeaders(process.env.Chat_SERVICE));
 
 app.use("/api/me", protect, getCurrentUser);
 

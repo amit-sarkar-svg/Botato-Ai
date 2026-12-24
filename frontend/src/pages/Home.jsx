@@ -1,78 +1,396 @@
-
-import { useState } from 'react'
-import { signInWithPopup } from 'firebase/auth'
+import { useEffect, useMemo, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
+import { signInWithPopup, signOut } from 'firebase/auth'
+import {
+  FiActivity,
+  FiBookmark,
+  FiBox,
+  FiChevronRight,
+  FiEdit2,
+  FiGrid,
+  FiMenu,
+  FiMoon,
+  FiSun,
+} from 'react-icons/fi'
 import { FcGoogle } from 'react-icons/fc'
 import { auth, googleProvider } from '../../utils/firebase'
 import { createSession } from '../feature/getCurrentUser'
-import './Home.css'
-import { useDispatch, useSelector } from 'react-redux'
+import { logout } from '../feature/getConversation'
 import { setUser } from '../redux/userSlice'
+import { agents, readLocal, writeLocal } from '../workspace/catalog'
+import { collectArtifacts } from '../workspace/artifacts'
+import { useConversation } from '../workspace/useConversation'
+import Chat from '../workspace/Chat'
+import Inspector from '../workspace/Inspector'
+import Sidebar from '../workspace/Sidebar'
+import Projects from '../workspace/Projects'
+import Dialog from '../workspace/Dialog'
+import Preview from '../workspace/Preview'
+import './Home.css'
 
-function Home() {
-
+function Workspace({ user, draft, setDraft, attached, setAttached }) {
   const dispatch = useDispatch()
-  const { userdata } = useSelector((state) => state.user)
-  const [isSigningIn, setIsSigningIn] = useState(false)
-
-  const [loginError, setLoginError] = useState('')
-
-  const googleSignIn = async () => {
-    setLoginError('')
-    setIsSigningIn(true)
-
+  const chat = useConversation(user)
+  const [sidebar, setSidebar] = useState(() => window.innerWidth >= 850)
+  const [inspector, setInspector] = useState(() => window.innerWidth >= 1200)
+  const [theme, setTheme] = useState(() => readLocal('botato-theme', 'dark'))
+  const [modal, setModal] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [tab, setTab] = useState('activity')
+  const [expanded, setExpanded] = useState(null)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('all')
+  const [input, setInput] = useState('')
+  const key = 'botato-library-' + (user?.userId || user?._id || 'guest')
+  const [library, setLibrary] = useState(() =>
+    readLocal(key, { saved: [], projects: {} }),
+  )
+  const files = useMemo(() => collectArtifacts(chat.messages), [chat.messages])
+  const current = chat.history.find((c) => c._id === chat.id)
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    writeLocal('botato-theme', theme)
+  }, [theme])
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(''), 4500)
+    return () => clearTimeout(timer)
+  }, [notice])
+  useEffect(() => {
+    const navigation = matchMedia('(min-width: 850px)')
+    const activity = matchMedia('(min-width: 1200px)')
+    const resizeNav = (e) => setSidebar(e.matches)
+    const resizeActivity = (e) => setInspector(e.matches)
+    navigation.addEventListener('change', resizeNav)
+    activity.addEventListener('change', resizeActivity)
+    return () => {
+      navigation.removeEventListener('change', resizeNav)
+      activity.removeEventListener('change', resizeActivity)
+    }
+  }, [])
+  function open(name) {
+    setInput(name === 'rename' ? current?.title || '' : '')
+    setModal(name)
+  }
+  function saveLibrary(next) {
+    setLibrary(next)
+    writeLocal(key, next)
+  }
+  function toggleSaved() {
+    saveLibrary({
+      ...library,
+      saved: library.saved.includes(chat.id)
+        ? library.saved.filter((id) => id !== chat.id)
+        : [...library.saved, chat.id],
+    })
+  }
+  function navigate(id) {
+    chat.select(id)
+    setDraft('')
+    setAttached(null)
+    setTab('activity')
+    if (window.innerWidth < 850) setSidebar(false)
+  }
+  async function authenticate() {
+    setBusy(true)
     try {
-      const data = await signInWithPopup(auth, googleProvider)
-      const user = await createSession(data.user)
-      dispatch(setUser(user))
-    } catch (error) {
-      if (error.code !== 'auth/popup-closed-by-user') {
-        const reason = error.response?.status ?? error.code ?? 'unknown error'
-        setLoginError(`Sign-in failed (${reason}). Please try again.`)
+      if (user) {
+        await logout()
+        await signOut(auth)
+        setDraft('')
+        setAttached(null)
+        dispatch(setUser(null))
+      } else {
+        const credential = await signInWithPopup(auth, googleProvider)
+        dispatch(setUser(await createSession(credential.user)))
       }
+      setModal('')
+    } catch (err) {
+      if (err.code !== 'auth/popup-closed-by-user')
+        setNotice(
+          'Account request failed. Check your connection and try again.',
+        )
     } finally {
-      setIsSigningIn(false)
+      setBusy(false)
     }
   }
-
-  if (userdata !== null) {
-    return null
+  async function send(override, regenerate = false) {
+    if (chat.running || chat.loading || !(override || draft.trim() || attached))
+      return
+    if (!user) return open('login')
+    const prompt =
+      override ||
+      [
+        draft.trim(),
+        attached && 'Attached file: ' + attached.name + '\n' + attached.text,
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+    if (!regenerate) {
+      setDraft('')
+      setAttached(null)
+    }
+    setTab('activity')
+    const ok = await chat.send(prompt)
+    if (!ok && !regenerate) setDraft((value) => value || prompt)
+    if (
+      ok &&
+      collectArtifacts([{ role: 'assistant', content: ok.ai_response }]).length
+    )
+      setTab('files')
+    if (ok && window.innerWidth >= 1200) setInspector(true)
   }
-
+  async function copy(text) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setNotice('Copied to clipboard.')
+    } catch {
+      setNotice('Clipboard unavailable. Select the text to copy it.')
+    }
+  }
+  const titles = {
+    agents: 'Agent roster',
+    settings: 'Workspace settings',
+    projects: 'Projects',
+    login: 'Sign in to Botato AI',
+    rename: 'Rename conversation',
+    preview: 'Artifact preview',
+  }
   return (
-    <main className="botato-login-page">
-      <section
-        className="botato-login-card"
-        aria-labelledby="botato-login-title"
-      >
-        <h1 id="botato-login-title">
-          Welcome to BotatoAi
-        </h1>
-
-        <p>Please login to continue using the app.</p>
-
-        {loginError && <p role="alert">{loginError}</p>}
+    <div
+      className={
+        'workspace ' +
+        (sidebar ? 'nav-open ' : '') +
+        (inspector ? 'inspect-open' : '')
+      }
+    >
+      {sidebar && (
         <button
-          type="button"
-          className="botato-google-button"
-          onClick={googleSignIn}
-          disabled={isSigningIn}
-          aria-busy={isSigningIn}
-        >
-          {isSigningIn ? (
-            <span className="botato-spinner" />
-          ) : (
-            <FcGoogle className="botato-google-icon" />
+          className="scrim nav-scrim"
+          aria-label="Close navigation"
+          onClick={() => setSidebar(false)}
+        />
+      )}
+      {sidebar && (
+        <Sidebar
+          user={user}
+          chat={chat}
+          close={() => setSidebar(false)}
+          fresh={() => navigate(null)}
+          select={navigate}
+          modal={open}
+          {...{ filter, setFilter, query, setQuery }}
+          {...library}
+        />
+      )}
+      <main className="main">
+        <header className="topbar">
+          {!sidebar && (
+            <button
+              className="icon"
+              title="Open navigation"
+              onClick={() => setSidebar(true)}
+            >
+              <FiMenu />
+            </button>
           )}
-
-          <span>
-            {isSigningIn
-              ? 'Signing in...'
-              : 'Continue with Google'}
-          </span>
-        </button>
-      </section>
-    </main>
+          <FiGrid className="crumb-icon" />
+          <span>Workspace</span>
+          <FiChevronRight />
+          <strong>{current?.title || 'Overview'}</strong>
+          <div className="top-actions">
+            {chat.id && (
+              <>
+                <button
+                  title="Rename conversation"
+                  className="icon"
+                  disabled={chat.running}
+                  onClick={() => open('rename')}
+                >
+                  <FiEdit2 />
+                </button>
+                <button
+                  title="Save conversation"
+                  aria-pressed={library.saved.includes(chat.id)}
+                  className="icon"
+                  onClick={toggleSaved}
+                >
+                  <FiBookmark />
+                </button>
+              </>
+            )}
+            <button
+              className={'inspect-toggle ' + (inspector ? 'selected' : '')}
+              title="Toggle inspector"
+              aria-pressed={inspector}
+              onClick={() => setInspector(!inspector)}
+            >
+              <FiActivity />
+              <span>Inspector</span>
+            </button>
+          </div>
+        </header>
+        <Chat
+          {...{ chat, draft, setDraft, send, copy, attached, setAttached }}
+          notify={setNotice}
+          agentsOpen={() => open('agents')}
+        />
+      </main>
+      {inspector && (
+        <>
+          <button
+            className="scrim inspector-scrim"
+            aria-label="Dismiss inspector"
+            onClick={() => setInspector(false)}
+          />
+          <Inspector
+            {...{ chat, files, tab, setTab, copy }}
+            close={() => setInspector(false)}
+            notify={setNotice}
+            expand={(file) => {
+              setExpanded(file)
+              open('preview')
+            }}
+          />
+        </>
+      )}
+      {modal && (
+        <Dialog
+          title={titles[modal]}
+          close={() => setModal('')}
+          wide={modal === 'preview'}
+        >
+          {modal === 'agents' && (
+            <>
+              <p>The router selects an agent from your prompt.</p>
+              {agents.map(({ id, name, description, Icon, color }) => (
+                <div className="roster" key={id}>
+                  <span className={'tile-icon ' + color}>
+                    <Icon />
+                  </span>
+                  <span>
+                    <strong>{name}</strong>
+                    <small>{description}</small>
+                  </span>
+                  <em>{id === 'chat' ? 'Available' : 'Planned'}</em>
+                </div>
+              ))}
+            </>
+          )}
+          {modal === 'login' && (
+            <>
+              <p>
+                Sign in to send your task and access your conversation history.
+              </p>
+              <button
+                className="primary"
+                disabled={busy || user === undefined}
+                onClick={authenticate}
+              >
+                <FcGoogle />
+                {busy ? 'Signing in…' : 'Continue with Google'}
+              </button>
+            </>
+          )}
+          {modal === 'settings' && (
+            <>
+              <p>Appearance</p>
+              <div className="theme-options">
+                {[
+                  ['dark', FiMoon],
+                  ['light', FiSun],
+                ].map(([value, Icon]) => (
+                  <button
+                    key={value}
+                    aria-pressed={theme === value}
+                    onClick={() => setTheme(value)}
+                  >
+                    <Icon />
+                    {value}
+                  </button>
+                ))}
+              </div>
+              <p>{user?.email || 'Guest workspace'}</p>
+              <button
+                className="primary"
+                disabled={busy || chat.running || user === undefined}
+                onClick={authenticate}
+              >
+                {busy
+                  ? 'Please wait…'
+                  : user
+                    ? 'Sign out'
+                    : 'Continue with Google'}
+              </button>
+            </>
+          )}
+          {modal === 'projects' && (
+            <Projects
+              {...{ library, saveLibrary, setNotice }}
+              conversationId={chat.id}
+              onSelect={(name) => {
+                setFilter(name)
+                setQuery('')
+                setModal('')
+                setSidebar(true)
+              }}
+            />
+          )}
+          {modal === 'rename' && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                setBusy(true)
+                try {
+                  await chat.rename(input.trim())
+                  setModal('')
+                } catch {
+                  setNotice('Could not rename conversation.')
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              <input
+                aria-label="Conversation title"
+                maxLength={100}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+              />
+              <button className="primary" disabled={busy || !input.trim()}>
+                Save
+              </button>
+            </form>
+          )}
+          {modal === 'preview' && (
+            <Preview file={expanded} copy={copy} notify={setNotice} />
+          )}
+          {notice && <div role="status">{notice}</div>}
+        </Dialog>
+      )}
+      {notice && !modal && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
+      {user === undefined && (
+        <div role="status" className="session">
+          <FiBox />
+          Restoring session…
+        </div>
+      )}
+    </div>
   )
 }
-
-export default Home
+export default function Home() {
+  const user = useSelector((state) => state.user.userdata)
+  const [draft, setDraft] = useState('')
+  const [attached, setAttached] = useState(null)
+  return (
+    <Workspace
+      key={user?.userId || user?._id || 'guest'}
+      {...{ user, draft, setDraft, attached, setAttached }}
+    />
+  )
+}

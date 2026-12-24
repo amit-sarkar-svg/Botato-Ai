@@ -9,6 +9,7 @@ import {
 
 const router = express.Router();
 
+router.post("/create-conversation", createConversation);
 router.get("/create-conversation", createConversation);
 router.get("/get-conversation", getConversation);
 router.post("/update-conversation", updateConversation);
