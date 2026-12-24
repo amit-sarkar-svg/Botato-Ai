@@ -6,9 +6,9 @@ const groq = new ChatGroq({
     temperature: 0
 });
 
-const gemini = new ChatGoogle("gemini-4-hydrogen");
+const gemini = new ChatGoogle({ model: "gemini-4-hydrogen" });
 
-const getModel = async (agent) => {
+const getModel = (agent) => {
     switch (agent) {
         case "chat":
             return groq;

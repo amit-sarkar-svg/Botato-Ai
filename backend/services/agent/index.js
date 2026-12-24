@@ -1,14 +1,13 @@
-import  dotenv  from "dotenv";
+import "dotenv/config";
 import express from "express";
 import connectDB from "./config/db.js";
+import router from "./routes/agent.route.js";
 
 
 const app = express();
 app.use(express.json());
+app.use("/",router);
 const PORT = process.env.PORT || 8001;
-
-
-dotenv.config();
 
 app.get("/", (req, res) => {
     res.send("Hello from the agent service!");

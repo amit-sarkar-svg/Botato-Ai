@@ -13,9 +13,9 @@ const workflow = new StateGraph(agentState);
 workflow.addNode("router", router);
 workflow.addNode("chat", chatAgent);
 workflow.addNode("search", searchagent);
-workflow.addNode("coding", codingAgentagent);
-workflow.addNode("pdf", pdfGenAgentagent);
-workflow.addNode("ppt", pptGenAgentagent);
+workflow.addNode("coding", codingAgent);
+workflow.addNode("pdf", pdfGenAgent);
+workflow.addNode("ppt", pptGenAgent);
 workflow.addNode("image", imageGenAgent);
 
 
