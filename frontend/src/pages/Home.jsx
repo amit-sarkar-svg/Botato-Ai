@@ -15,7 +15,7 @@ import {
 import { FcGoogle } from 'react-icons/fc'
 import { auth, googleProvider } from '../../utils/firebase'
 import { createSession } from '../feature/getCurrentUser'
-import { logout } from '../feature/getConversation'
+import logout from '../feature/logout'
 import { setUser } from '../redux/userSlice'
 import { agents, readLocal, writeLocal } from '../workspace/catalog'
 import { collectArtifacts } from '../workspace/artifacts'
@@ -107,10 +107,20 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
       }
       setModal('')
     } catch (err) {
-      if (err.code !== 'auth/popup-closed-by-user')
-        setNotice(
-          'Account request failed. Check your connection and try again.',
-        )
+      if (err.code === 'auth/popup-closed-by-user') return
+
+      const action = user ? 'Sign out' : 'Sign in'
+      const responseMessage = err.response?.data?.message
+      const authCode = err.code?.startsWith('auth/') ? err.code : null
+      const serverUrl = import.meta.env.VITE_SERVER_URL
+      const detail = err.response
+        ? `${responseMessage || 'Server request failed'} (${err.response.status})`
+        : authCode
+          ? `Google authentication failed (${authCode}). Check the Firebase authorized domains and Google provider settings.`
+          : err.request
+            ? `Cannot reach the Botato server at ${serverUrl || '(VITE_SERVER_URL is unset)'}. Start the gateway and try again.`
+            : err.message || 'Please try again.'
+      setNotice(`${action} failed: ${detail}`)
     } finally {
       setBusy(false)
     }

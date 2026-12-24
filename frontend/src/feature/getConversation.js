@@ -28,4 +28,3 @@ export async function runAgent(conversationId, prompt, signal) {
   ).data
 }
 
-export const logout = () => api.get('/api/auth/logout')
