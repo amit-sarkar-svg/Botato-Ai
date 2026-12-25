@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { createConversation } from '../feature/createConversation'
+import getMessages from '../feature/getMessages'
+import sendMessage from '../feature/sendMessage'
+import { updateConversation } from '../feature/updateConversation'
 import {
-  getMessages,
-  listConversations,
-  renameConversation,
-  runAgent,
-} from '../feature/getConversation'
+  addMessage,
+  setMessages,
+  setSelectedConversation,
+} from '../redux/messageSlice'
+import { listConversations } from '../feature/getConversation'
 
 export function useConversation(user) {
+  const dispatch = useDispatch()
+  const messages = useSelector((state) => state.message.messages)
   const [history, setHistory] = useState([])
   const [id, setId] = useState(null)
-  const [messages, setMessages] = useState([])
   const [events, setEvents] = useState([])
   const [running, setRunning] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -51,15 +56,16 @@ export function useConversation(user) {
     if (run.current) return
     read.current?.abort()
     setId(next)
+    dispatch(setSelectedConversation(next))
     setError('')
-    setMessages([])
+    dispatch(setMessages([]))
     setEvents([])
     setLoading(Boolean(next))
     if (!next) return
     const controller = (read.current = new AbortController())
     try {
       const rows = await getMessages(next, controller.signal)
-      if (!controller.signal.aborted) setMessages(rows)
+      if (!controller.signal.aborted) dispatch(setMessages(rows))
     } catch {
       if (!controller.signal.aborted)
         setError('Could not load this conversation. Reopen it to retry.')
@@ -84,6 +90,7 @@ export function useConversation(user) {
         )
         current = row._id
         setId(current)
+        dispatch(setSelectedConversation(current))
         list.current?.abort()
         setListing(false)
         setHistory((items) => [
@@ -93,21 +100,26 @@ export function useConversation(user) {
         void refresh()
         event('Conversation created', 'done')
       }
-      setMessages((rows) => [
-        ...rows,
-        { role: 'user', content: prompt, createdAt: new Date().toISOString() },
-      ])
+      dispatch(
+        addMessage({
+          role: 'user',
+          content: prompt,
+          createdAt: new Date().toISOString(),
+        }),
+      )
       event('Request sent to agent router', 'sent')
-      const reply = await runAgent(current, prompt, controller.signal)
-      setMessages((rows) => [
-        ...rows,
-        {
+      const reply = await sendMessage(
+        { conversationId: current, prompt },
+        controller.signal,
+      )
+      dispatch(
+        addMessage({
           role: 'assistant',
           content: reply.ai_response,
           agent: reply.agent,
           createdAt: new Date().toISOString(),
-        },
-      ])
+        }),
+      )
       event((reply.agent || 'Assistant') + ' agent replied', 'done')
       return reply
     } catch (err) {
@@ -121,7 +133,7 @@ export function useConversation(user) {
       )
       if (current && !stopped) {
         try {
-          setMessages(await getMessages(current, controller.signal))
+          dispatch(setMessages(await getMessages(current, controller.signal)))
         } catch {
           /* Retain the visible exchange. */
         }
@@ -133,7 +145,7 @@ export function useConversation(user) {
     }
   }
   async function rename(title) {
-    const row = await renameConversation(id, title)
+    const row = await updateConversation({ conversationId: id, title })
     setHistory((items) => items.map((item) => (item._id === id ? row : item)))
   }
   return {

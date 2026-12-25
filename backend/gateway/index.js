@@ -6,10 +6,13 @@ import cookieParser from "cookie-parser";
 import proxyWithHeaders from "./utils/proxyWithHeaders.js";
 import protect from "./middleware/auth.middleware.js";
 import getCurrentUser from "./controllers/user.controller.js";
+import morgan  from "morgan";
 
 
 const app = express();
 const PORT = process.env.PORT || 8000;
+
+app.use(morgan("dev"));
 
 app.use(cookieParser());
 
