@@ -1,263 +1,211 @@
 # Botato-Ai project guide
 
-Botato-Ai currently implements Google sign-in and session restoration. React displays a login card, Firebase identifies the user, and two Express processes create and read a session. **A successful login currently leaves the page empty.** `App.jsx` only renders `Home`, and `Home` returns `null` when a user exists. There is no signed-in dashboard or AI endpoint in this checkout.
+Botato-Ai is a React workspace with Google sign-in, conversation history, an agent chat endpoint, and a file/artifact inspector. The browser application is served by Vite. An Express gateway handles browser API requests, then forwards authenticated chat and agent calls to separate services. Firebase verifies identity, MongoDB stores users and conversations, and Redis stores short lived browser sessions.
 
-## Quick revision
+## Diagram index
 
-| Time | Open in diagrams.net | Question to answer |
+Open each file in diagrams.net or the Draw.io editor in VS Code. All diagrams are editable and use a large canvas so service details and flow labels stay readable.
+
+| File | Pages | Use it to understand |
 | --- | --- | --- |
-| 2 minutes | [System architecture](architecture.drawio) | Which service handles each request and where does the data live? |
-| 3 minutes | [Frontend](frontend/frontend.drawio) · 01 Refresh, 02 Google login | When does the login card appear? What triggers a Google popup? |
-| 3 minutes | [Backend](backend/backend.drawio) · 01 Create session, 02 Read session | How does a verified UID become a cookie and then a user? |
-| 2 minutes | [Self-test](#self-test) | Can you explain a refresh with and without a cookie? |
+| [System architecture](architecture.drawio) | System overview | Browser, Vite proxy, gateway, auth, chat, agent, Firebase, MongoDB and Redis connections |
+| [Frontend](frontend/frontend.drawio) | 01 Refresh; 02 Google login | Redux session restoration, popup sign-in, API proxying, workspace state and errors |
+| [Backend](backend/backend.drawio) | 01 Create session; 02 Read session | Firebase token verification, user/session creation, cookie lookup and logout |
 
-Open the files with **File → Open From → Device** in diagrams.net or a draw.io editor in your IDE. Use the tabs at the bottom for the second pages. The boxes and connectors are editable.
+## System overview
 
-**Remember the two paths**
-
-- **Sign in** — Google popup → Firebase ID token → gateway → auth service → verify token → find or create MongoDB user → write Redis session → return cookie and user → update Redux.
-- **Refresh** — Redux resets → gateway reads the cookie → Redis returns the user → update Redux. If this fails, the app waits for Firebase and can create a fresh session without opening a popup.
-
-[Source map](#source-map) · [Login](#login-walkthrough) · [Refresh](#refresh-walkthrough) · [Data](#identity-and-storage) · [Routes](#http-reference) · [Setup](#run-locally) · [Debugging](#debug-a-refresh) · [Limitations](#unfinished-work) · [Glossary](#glossary)
-
-## Source map
-
-Read the files in this order to follow a refresh. For a button click, start at row 3.
-
-| Step | Source | Responsibility |
-| --- | --- | --- |
-| 1 | [main.jsx](frontend/src/main.jsx) and [store.js](frontend/src/redux/store.js) | Mount React at `#root`. The Redux Provider exposes the store and registers the user reducer under `user`. |
-| 2 | [App.jsx](frontend/src/App.jsx) | Start the session check on mount. Dispatch its result and ignore late results after unmount. |
-| 3 | [Home.jsx](frontend/src/pages/Home.jsx) and [Home.css](frontend/src/pages/Home.css) | Read Redux, decide whether the login card appears, handle the Google button, spinner and errors. |
-| 4 | [userSlice.js](frontend/src/redux/userSlice.js) | Define the initial value, `setUser` and `clearUser`. |
-| 5 | [getCurrentUser.js](frontend/src/feature/getCurrentUser.js) | Restore a session or call the shared `createSession` helper. |
-| 6 | [firebase.js](frontend/utils/firebase.js) and [axios.js](frontend/utils/axios.js) | Configure the Firebase web app, Google provider, gateway URL and credentialed requests. |
-| 7 | [Gateway entry](backend/gateway/index.js) | Load configuration, parse cookies, apply CORS and split local requests from proxied requests. |
-| 8 | [Session middleware](backend/gateway/middleware/auth.middleware.js) and [user controller](backend/gateway/controllers/user.controller.js) | Look up the cookie in Redis, set `req.user` and return it. |
-| 9 | [Auth entry](backend/services/auth/index.js) and [routes](backend/services/auth/routes/auth.route.js) | Parse JSON, mount the router, listen for HTTP and connect to MongoDB. |
-| 10 | [Auth controller](backend/services/auth/controllers/auth.controller.js) | Verify tokens, find or create users, issue sessions and attempt logout. |
-| 11 | [Firebase Admin](backend/services/auth/config/firebase.js), [database](backend/services/auth/config/db.js) and [User model](backend/services/auth/models/user.model.js) | Initialize server credentials, connect Mongoose and define the persistent user schema. |
-| 12 | [Redis client](backend/shared/redis/redis.js) and [Compose](backend/docker-compose.yml) | Each backend process creates its own ioredis client. Both must reach the same Redis database. |
-
-## Login walkthrough
-
-Follow **Frontend → 02 Google login** and **Backend → 01 Create session** together.
-
-1. **Click.** When `userdata === null`, Home shows **Continue with Google**. Clicking it clears any old error and sets `isSigningIn` to true. This disables the button and shows the spinner.
-2. **Identify the account.** `signInWithPopup(auth, googleProvider)` opens Google's account picker. Firebase returns a user. The app passes that user into `createSession`, which calls `getIdToken()`.
-3. **Send proof.** Axios posts `{ token }` to `/api/auth/login` with a 15-second request timeout. The configured base URL points to the gateway. No Google password passes through the application.
-4. **Forward.** Express removes the gateway mount prefix `/api/auth`. The proxy forwards `/login` to the auth service, preserving the query string. Its path resolver also maps the bare mounted root to `/login`.
-5. **Verify.** The auth service parses JSON. Firebase Admin verifies the ID token and produces `decodedToken.uid`. The controller uses this UID as `firebaseId`, regardless of a caller-supplied ID.
-6. **Find or create.** Mongoose searches by `firebaseId`. An existing user is reused. A new user gets the Firebase name, email and picture, with request fields as fallbacks. The current frontend sends only a token, so missing required claims can cause creation to fail.
-7. **Write the session.** The controller generates a UUID and stores a JSON string under `session:<UUID>` in Redis with a three-day expiry. Each successful login creates a new key, including silent recovery.
-8. **Return two results.** The browser receives a `Set-Cookie` header for `sessionID`. The JSON response contains a message and the MongoDB user. The frontend checks `data.user` and dispatches `setUser(user)`. A successful JSON response alone does not prove that the browser saved the cookie.
-9. **Update the page.** Redux updates the selector, so Home hides the card. On failure, the button becomes available again. Closing the Google popup is quiet. Other interactive failures display an HTTP status or error code.
-
-### Three things often called a popup
-
-| What you see | Where it comes from | Trigger |
-| --- | --- | --- |
-| Welcome to BotatoAi card | React markup and fixed-position CSS | Redux holds `null` |
-| Google account window | Firebase `signInWithPopup` | Explicit button click |
-| No card and an empty page | Home returns `null` | Pending session check or a signed-in user |
-
-## Refresh walkthrough
-
-A reload rebuilds the JavaScript application. Redux starts over even when the browser still has the cookie. The initial value prevents a brief login card while the request is pending.
-
-| `state.user.userdata` | Meaning | What Home renders |
-| --- | --- | --- |
-| `undefined` | Check in progress | Nothing |
-| `null` | No recovered user, including a failed recovery | Login card |
-| User object | Session restored or login succeeded | Nothing |
-
-The important guard in Home is `if (userdata !== null) return null`. The first `null` is a state value. The second is React's instruction to render nothing. A truthiness check would combine pending and signed-out states.
-
-### Path A — valid cookie
-
-1. `App` calls `getCurrentUser()` inside `useEffect`. Axios sends `GET /api/me` with a 10-second timeout.
-2. The gateway's cookie parser puts the cookie in `req.cookies.sessionID`. The `protect` middleware builds the Redis key, reads the value and parses the JSON.
-3. On success it attaches the snapshot to `req.user` and calls `next()`. The controller responds with `{ user: req.user }`.
-4. App dispatches that user. This path skips the auth service, MongoDB and Google sign-in. Reading the key leaves its expiry unchanged.
-
-### Path B — no usable response
-
-- A 401, another HTTP error, a network failure, a timeout or a response missing `data.user` leads to Firebase recovery. Failures other than 401 also produce a console warning.
-- `auth.authStateReady()` waits for Firebase's initial identity check. With a saved Firebase user, the app calls the same `createSession` helper used by the button. It can issue a fresh cookie without another Google popup.
-- Without a Firebase user the helper returns `null`. If restoration throws, App logs the failure and dispatches `null`. Both outcomes leave Google sign-in available.
-- A three-day Redis expiry therefore does **not** guarantee that the user will see the login card after three days. Firebase may still restore the account.
-
-**Worked example.** A returning user sees `GET /api/me → 401` followed by `POST /api/auth/login → 200`. Firebase recovered the identity and the server created another session. If the same pair repeats on every refresh, investigate the cookie and Redis lookup even if the card stays hidden.
-
-## Identity and storage
-
-| Value | Owner | Lifetime and purpose |
-| --- | --- | --- |
-| Firebase UID / `firebaseId` | Firebase and MongoDB | Stable account identifier used to find the user |
-| Firebase ID token | Firebase client | Signed proof sent to the auth service when establishing a session |
-| MongoDB `_id` | MongoDB | Persistent local user identifier |
-| `sessionID` | Browser cookie | Random identifier used to locate one Redis session |
-| `session:<UUID>` | Redis | Serialized profile snapshot, expiring after 259,200 seconds |
-| `userdata` | Redux | In-memory rendering state for the current page load |
-
-**MongoDB.** The User schema requires four strings. `firebaseId` and `email` have unique indexes. `name` and `avatar` are also required. Mongoose timestamps add `createdAt` and `updatedAt`. An existing profile is reused without a profile update.
-
-**Redis.** For an illustrative cookie value of `example-id`, the key is `session:example-id`. The stored string decodes to the following object.
-
-```json
-{
-  "userId": "example-mongo-id",
-  "name": "Example User",
-  "email": "user@example.com",
-  "avatar": "https://example.com/avatar.png"
-}
+```text
+Browser (React + Redux)
+    ├─ Firebase Auth: Google popup and persisted identity
+    └─ Axios /api/* → Vite development proxy → Express gateway :8000
+           ├─ /api/auth/* → Auth service :8001 → Firebase Admin, MongoDB, Redis
+           ├─ /api/me      → Redis session lookup in the gateway
+           ├─ /api/chat/*  → Chat service :8002 → MongoDB
+           └─ /api/agent/* → Agent service :8003 → model providers + Chat service
 ```
 
-The write uses `JSON.stringify` and the read uses `JSON.parse`. A plain object coerced to `[object Object]` cannot be recovered as JSON. The snapshot can lag behind edits in MongoDB until a new session is created.
+During development Axios uses relative `/api/...` paths. Vite forwards those paths to `VITE_SERVER_URL` (normally the gateway at port 8000). This keeps browser requests on the frontend origin and avoids browser-side `localhost` resolution and cross-origin cookie issues. In a production build Axios uses `VITE_SERVER_URL` directly; the deployed gateway must allow the exact frontend origin and credentials.
 
-**Response shape matters.** Login returns the full MongoDB document with `_id` and `firebaseId`. Refresh returns the smaller object above with `userId`. If a component needs the local ID today, read `user?.userId ?? user?._id`. A consistent server response would remove that extra handling.
+## Start the project locally
 
-**Cookie.** The controller sets `httpOnly: true`, `sameSite: "strict"` and `secure: false`. The actual max age is 259,200,000 milliseconds, or three days, despite the one-day comment. Inspect the cookie in the browser's storage panel. JavaScript cannot read an HttpOnly cookie via `document.cookie`.
+Requirements: a supported Node.js version, npm, Docker (or a Redis instance), MongoDB, Firebase web and Admin credentials, and provider keys used by the agent service.
 
-## HTTP reference
-
-| Browser request | Handler | Expected result |
-| --- | --- | --- |
-| `GET :8000/` | Gateway root | Greeting confirming the process responds |
-| `GET :8001/` | Auth root | Auth service greeting |
-| `POST :8000/api/auth/login` | Auth `POST /login` | 200 with cookie, message and user. The current catch block returns 500 even for invalid tokens. |
-| `GET :8000/api/me` | Gateway `protect` → user controller | 200 with snapshot, 401 for missing cookie, missing key or invalid JSON, 500 for unexpected errors |
-| `GET :8000/api/auth/logout` | Auth `GET /logout` | Intended to delete the key and clear the cookie. Currently incomplete, as explained below. |
-
-The gateway mounts `/api/me` with `app.use`. GET is the method used by the frontend. The handler is currently broader than a GET-only route.
-
-## Run locally
-
-Use a recent Node.js release compatible with the installed Vite version and JSON import attributes, npm, Docker Compose or an existing Redis instance, a MongoDB database and a Firebase project with Google sign-in enabled. The commands below start from the repository root.
-
-### 1. Install the four packages
+### Install packages
 
 ```bash
 npm --prefix frontend ci
 npm --prefix backend ci
 npm --prefix backend/gateway ci
 npm --prefix backend/services/auth ci
+npm --prefix backend/services/chat ci
+npm --prefix backend/services/agent ci
 ```
 
-The backend root supplies `ioredis` to the shared module. The gateway and auth service have separate dependency trees and scripts.
+### Configure environment
 
-### 2. Check local configuration
+Do not paste real secrets into source control or issue reports. The Firebase web API key is included in browser code at build time and must be restricted in Firebase/Google Cloud settings. The Admin service account and model provider keys are server-only.
 
-Use your own values for placeholders. Keep the spelling of `Auth_SERVICE` exactly as shown. The gateway and auth service import `dotenv/config` before the shared Redis client is initialized.
-
-| File | Variables or contents |
+| File | Required settings |
 | --- | --- |
-| `frontend/.env` | `VITE_SERVER_URL=http://localhost:8000` and `VITE_FIREBASE_API_KEY=<web-api-key>` |
-| `backend/gateway/.env` | `PORT=8000`, `FRONTEND_URL=http://localhost:5173`, `Auth_SERVICE=http://localhost:8001`, `REDIS_URL=redis://localhost:6379` |
-| `backend/services/auth/.env` | `PORT=8001`, `MONGO_URI=<mongodb-connection-string>`, `REDIS_URL=redis://localhost:6379` |
-| `backend/services/auth/serviceAccountKey.json` | Local Firebase Admin credential imported by the auth service |
+| `frontend/.env` | `VITE_SERVER_URL=http://localhost:8000`, `VITE_FIREBASE_API_KEY=<web-api-key>` |
+| `backend/gateway/.env` | `PORT=8000`, `FRONTEND_URL=http://localhost:5173`, `Auth_SERVICE=http://localhost:8001`, `Chat_SERVICE=http://localhost:8002`, `Agent_SERVICE=http://localhost:8003`, `REDIS_URL=redis://localhost:6379` |
+| `backend/services/auth/.env` | `PORT=8001`, `MONGO_URI=<auth-mongodb-uri>`, `REDIS_URL=redis://localhost:6379` |
+| `backend/services/chat/.env` | `PORT=8002`, `MONGO_URI=<chat-mongodb-uri>` |
+| `backend/services/agent/.env` | `PORT=8003`, `MONGO_URI=<agent-mongodb-uri>`, `CHAT_SERVICE=http://localhost:8002`, provider keys required by the configured models |
+| `backend/services/auth/serviceAccountKey.json` | Firebase Admin service-account credentials for the same Firebase project used by the web client |
 
-The Firebase web configuration and Admin credential must refer to the same project. Check the authorized domain for Google sign-in. The web project settings are in `frontend/utils/firebase.js`. Values bundled through `VITE_` are browser-visible. This checkout tracks `frontend/.env`. Keep private credentials out of it. Backend environment files and the service account file are covered by [backend/.gitignore](backend/.gitignore).
+The Gateway's `FRONTEND_URL` must match the origin opened in the browser, including scheme and port. Firebase Authentication must have Google sign-in enabled and the browser hostname authorized. The checked-in frontend `.env` is local development configuration; never put private keys there.
 
-### 3. Start dependencies and processes
+### Start dependencies and services
 
-Start MongoDB separately or use the database specified by `MONGO_URI`. The Compose file only starts Redis. Skip the first command if you already use another Redis instance.
+Start Redis once. MongoDB may be local or hosted at each service's `MONGO_URI`.
 
 ```bash
 docker compose -f backend/docker-compose.yml up -d redis
 docker compose -f backend/docker-compose.yml exec redis redis-cli ping
 ```
 
-Expect `PONG`. Run each development process in a separate terminal.
+The Redis check should print `PONG`. Run each process in its own terminal from the repository root:
 
-| Process | Command from the repository root | Check |
-| --- | --- | --- |
-| Auth | `cd backend/services/auth && npm run dev` | Look for MongoDB and Redis connection messages |
-| Gateway | `cd backend/gateway && npm run dev` | Check port 8000 and Redis connectivity |
-| Frontend | `cd frontend && npm run dev` | Open the exact origin allowed by `FRONTEND_URL` |
+```bash
+cd backend/services/auth && npm run dev
+cd backend/services/chat && npm run dev
+cd backend/services/agent && npm run dev
+cd backend/gateway && npm run dev
+cd frontend && npm run dev
+```
 
-The gateway uses plain Node, so restart it after source changes. The auth service uses nodemon. Restart affected processes after changing environment variables. Check the actual Vite port if 5173 is busy.
+The auth, chat, and agent services connect to MongoDB during startup. Confirm their logs show successful DB connection. The gateway and auth service must share the same Redis URL/database. Vite's proxy reads `VITE_SERVER_URL`; restart Vite after changing that value. If Vite chooses a port other than 5173, update `FRONTEND_URL` and restart the gateway.
 
-### 4. Smoke checks
+### Quick checks
 
 ```bash
 curl -i http://localhost:8000/
 curl -i http://localhost:8001/
-curl -i http://localhost:8000/api/me
+curl -i http://localhost:8002/
+curl -i http://localhost:8003/
+curl -i http://localhost:5173/api/me
 npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
-The first two requests should return greetings. The third sends no browser cookie and should return 401 even if you are signed in in your browser. These checks do not prove a working Google sign-in or a successful Redis round trip.
+The first five endpoints should respond. `/api/me` should return `401` without a session cookie; that proves the browser-facing request reached the gateway. Build and lint checks do not prove Firebase popup configuration or model-provider access.
 
-## Debug a refresh
+## Frontend structure
 
-Open browser developer tools, select **Network**, enable **Preserve log**, then filter for `me` and `login`. Inspect the request order before changing React code. Keep tokens, cookies and credentials out of screenshots and logs.
+| File or folder | Responsibility |
+| --- | --- |
+| `frontend/src/main.jsx` | Mounts React and wraps the app in Redux `Provider`. |
+| `frontend/src/App.jsx` | Runs session restoration once at startup and dispatches the resulting user. |
+| `frontend/src/pages/Home.jsx` | Owns workspace-level user actions, dialogs, notices, theme, draft and attachment state. |
+| `frontend/src/workspace/` | Sidebar, chat composer, conversation history, inspector, artifact preview, project/library views and reusable UI. |
+| `frontend/src/workspace/useConversation.js` | Loads conversation history/messages, creates conversations, sends agent requests, renames, aborts and updates UI state. |
+| `frontend/src/feature/getCurrentUser.js` | Checks `/api/me`; if unavailable, waits for Firebase restore and creates a server session when Firebase still has a user. |
+| `frontend/src/feature/getConversation.js` | Calls list, messages, rename and agent APIs. |
+| `frontend/src/feature/getMessages.js` | Older standalone message helper; the active workspace uses the abortable `getMessages` export from `getConversation.js`. |
+| `frontend/src/feature/createConversation.js` | Creates a chat conversation. |
+| `frontend/src/feature/logout.js` | Calls `GET /api/auth/logout`. |
+| `frontend/src/redux/userSlice.js` | Tracks `userdata`: `undefined` while restoring, `null` signed out, object signed in. |
+| `frontend/src/redux/conversationSlice.js` | Holds the conversation list and selected conversation in Redux. Workspace chat currently maintains its active data in `useConversation`. |
+| `frontend/utils/firebase.js` | Firebase web app, Google provider and Firebase Auth initialization. |
+| `frontend/utils/axios.js` and `frontend/vite.config.js` | Credentialed Axios client and the development `/api` proxy to the gateway. |
 
-| Observation | What it means | Next check |
+After successful authentication the workspace is rendered. The conversation hook loads history. Users can create/select/rename conversations, send prompts, stop an in-flight request, attach small text/code files, and inspect generated artifacts. The UI includes local saved items and theme preferences. These features do not all use Redux; workspace state is primarily React state and `useConversation`.
+
+## Authentication and session flow
+
+### Sign-in
+
+1. The sign-in dialog calls Firebase `signInWithPopup(auth, googleProvider)`.
+2. The frontend gets an ID token using `firebaseUser.getIdToken()`.
+3. Axios sends `POST /api/auth/login` with `{ token }`. In development this request passes through Vite to the gateway.
+4. The gateway proxies `/api/auth/login` to the auth service's `/login` route.
+5. Firebase Admin verifies the ID token. The verified UID becomes `firebaseId`; the request cannot choose another user's UID.
+6. The auth service finds or creates a MongoDB user, generates a random UUID, and stores a JSON profile snapshot at `session:<UUID>` in Redis with a three-day expiry.
+7. The service returns the user and sets the `sessionID` cookie. The UI dispatches `setUser(user)` only after the response contains a user.
+
+If a step fails, the dialog shows a Firebase error code, HTTP status/server message, or a connection diagnostic. Closing the popup is quiet. The button unlocks after the request finishes.
+
+### Refresh
+
+1. `App.jsx` calls `getCurrentUser()`.
+2. `GET /api/me` includes the session cookie. The gateway's `protect` middleware reads `session:<sessionID>` from Redis, parses the stored JSON and attaches it to `req.user`.
+3. A valid record returns `{ user: req.user }` without a MongoDB request.
+4. On failure, `getCurrentUser()` waits for Firebase's initial auth restore. If Firebase still has a user, it calls the same `createSession` helper to issue a fresh backend session. If Firebase has no user, it returns `null` and the sign-in dialog is available.
+
+Redux's user state has three distinct values: `undefined` means restoration is pending, `null` means signed out, and an object means authenticated. Do not collapse `undefined` and `null` into a single loading check.
+
+### Logout
+
+The Settings dialog invokes the logout action. The frontend requests `GET /api/auth/logout`; the gateway forwards the cookie to the auth service. The auth service parses cookies, deletes the matching Redis key and clears the cookie. Once that succeeds, the frontend signs out of Firebase and dispatches `setUser(null)`. If server logout fails, Firebase and Redux are left signed in so a server session is not silently orphaned.
+
+## Conversation and agent flow
+
+### Conversation storage
+
+The gateway protects `/api/chat/*` using the Redis session and forwards the user ID as the `x-user-id` header. The chat service uses that ID to scope conversation list, rename, and message reads. Conversation documents store `title` and `userId`. Message documents store `conversationId`, `role` (`user` or `assistant`), `content`, and timestamps.
+
+| Browser API | Chat service behavior |
+| --- | --- |
+| `POST /api/chat/create-conversation` | Create a conversation for the authenticated user. |
+| `GET /api/chat/get-conversation` | Return that user's conversations newest first. |
+| `POST /api/chat/update-conversation` | Rename one of that user's conversations. |
+| `GET /api/chat/get-messages/:conversationId` | Return ordered messages after checking conversation ownership. |
+| `POST /api/chat/save-conversation` | Internal agent-service call that stores one user or assistant message after checking ownership. |
+
+### Agent request
+
+1. The frontend creates a conversation if needed, then posts `{ conversationId, prompt }` to `/api/agent/chat`.
+2. The gateway validates the browser's Redis session and forwards `x-user-id` to the agent service.
+3. The agent controller validates the prompt and Mongo ObjectId-shaped conversation ID. It saves the user message through the chat service.
+4. A LangGraph workflow asks a router model to select `chat`, `search`, `coding`, `pdf`, `ppt`, or `image` and runs the matching node. Search results continue through the chat node.
+5. The agent service saves the assistant response through the chat service and returns `{ conversationId, agent, ai_response }`.
+6. The frontend renders the response and refreshes persisted messages if a request fails after a conversation exists.
+
+Agent behavior depends on the configured providers and credentials. The graph's agent nodes and model implementations are in `backend/services/agent/agents/`, `graph/`, and `config/`. Creating a node name in the router does not by itself guarantee that its external provider configuration works.
+
+## HTTP reference
+
+| Browser route | Gateway handling | Downstream |
 | --- | --- | --- |
-| First visit, 401, login card | Normal when no identity is saved | Click Continue with Google |
-| Login returns 200 but next GET says no session ID | Gateway received no usable cookie | Inspect Set-Cookie, browser rejection reasons, cookie path and the next request's cookies |
-| GET says invalid session ID | A cookie arrived but Redis had no matching key | Compare both Redis URLs and database numbers. Check expiry and restarts. |
-| GET says invalid session data | Redis contained malformed JSON | Check the writer and reader together. A new successful session writes fresh JSON. |
-| GET returns 500 or times out | Gateway lookup failed or stalled | Check gateway logs and Redis connectivity. Look for a following silent login request. |
-| GET returns 200 but a POST follows | The response may lack a usable user | Verify the response body and gateway URL. A Vite HTML page can return 200 too. |
-| Login returns 500 | One catch block handles multiple failures | Inspect token verification, required profile fields, MongoDB connection and Redis writes in order |
-| Browser reports CORS or connection refused | Origin mismatch or unreachable process | Compare the exact scheme, hostname and port. Use localhost consistently. Check both greetings. |
-| Google sign-in fails before any POST | Failure happened before session creation | Check Firebase configuration, popup permissions and the displayed error code |
-| GET returns a user and the page is blank | The current signed-in view renders nothing | Inspect Redux and Home's early return before debugging authentication |
+| `POST /api/auth/login` | Proxy, public | Auth `POST /login` |
+| `GET /api/auth/logout` | Proxy, public | Auth `GET /logout` |
+| `GET /api/me` | Redis session middleware + current-user controller | None |
+| `/api/chat/*` | Redis session middleware + `x-user-id` forwarding | Chat service |
+| `POST /api/agent/chat` | Redis session middleware + `x-user-id` forwarding | Agent service |
 
-### Repeatable manual checks
+The agent service also calls the chat service's `POST /save-conversation` internally. The gateway's auth proxy preserves `/login` and `/logout` subpaths.
 
-1. Use a fresh browser profile with no saved identity. Confirm that the login card appears after the session check and the Google window opens only on click.
-2. Complete Google login. Confirm the login response contains a user, the cookie appears in storage and the card disappears.
-3. Refresh twice. With a valid session, each load should use `GET /api/me` successfully without a new login POST or a flash of the card.
-4. In a disposable test profile, remove just the app's session cookie while retaining Firebase sign-in. Refresh and look for 401 followed by silent login. Refresh again to verify the new cookie works.
-5. In a signed-out test profile, close the Google window. Confirm the button is enabled again and no error is shown.
+## Troubleshooting
 
-## Unfinished work
-
-- **Logout.** The auth controller reads `req.cookies.sessionID`, but cookie parsing is installed only in the gateway. The proxy sends an HTTP request to a separate process. Its parsed JavaScript objects do not cross that boundary. The auth service can therefore throw before deleting the key. The UI has no logout button. A complete logout should invalidate the server session, clear the cookie, sign out of Firebase and clear Redux. Otherwise silent recovery may sign the user back in.
-- **Signed-in content.** Add a signed-in screen when the application has one. Pending and authenticated states currently look identical.
-- **Failures.** A failed recovery and a genuinely signed-out user both end at `null`. A visible card alone cannot identify the cause. The login controller also uses 500 for invalid tokens and returns raw error objects.
-- **Consistency.** Normalize the login and refresh responses. Decide how to refresh cached profile data and whether multiple active sessions per user are intentional.
-- **Deployment.** The cookie and origin settings describe local HTTP development. Review HTTPS, secure cookies, cross-site behavior and credential storage before deploying.
-- **Tests.** The repository has no automated end-to-end login suite. Use the checks above when changing session behavior.
-
-## Glossary
-
-| Term | Example in Botato-Ai |
+| Symptom | Check |
 | --- | --- |
-| React component | Home turns Redux state into a login card or empty output. |
-| Hook | `useEffect` starts asynchronous work. `useSelector` subscribes to state. `useState` stores button feedback. |
-| Redux action and reducer | Dispatching `setUser(user)` asks the slice reducer to update `userdata`. |
-| Vite | Serves the React app locally and bundles browser code for production. |
-| Node.js and Express | Node runs each backend process. Express matches requests to middleware and controllers. |
-| Middleware | A function that answers a request or calls `next()` to continue. Order determines whether cookies and bodies are available. |
-| CORS | The frontend and gateway use different ports, hence different origins. The gateway allows the configured frontend origin and credentials. Browser cookie rules still apply. |
-| Reverse proxy | The gateway accepts a public route and forwards it to an internal service with a shorter path. |
-| JWT | The Firebase ID token carries signed claims. The backend verifies it before using the UID. The session cookie contains a separate UUID. |
-| ODM | Mongoose maps JavaScript objects to MongoDB documents and applies schema validation. |
-| TTL | Time to live. Redis removes the session key when its expiration is reached. |
-| Async / await | A function can wait for a request without blocking the whole process. A rejection reaches the surrounding catch block. |
-| ES modules | The packages use import and export. Configuration must load before modules that construct clients at import time. |
+| `Cannot reach Botato server` | Confirm the gateway is listening on 8000 and Vite's `/api` proxy target matches `VITE_SERVER_URL`. Restart Vite after env/config changes. |
+| Google popup fails before any API request | Firebase web API configuration, Google provider enabled, authorized browser hostname, popup permissions and displayed Firebase error code. |
+| Login POST returns 500 | Auth logs, Firebase Admin project match, token verification, MongoDB connectivity/required profile fields, then Redis connectivity. |
+| Login returns 200 but `GET /api/me` returns 401 | Check `Set-Cookie`, browser cookie rejection, Vite/gateway proxying and whether gateway/auth point to the same Redis DB. |
+| Conversation endpoints return 401 | Session cookie/session Redis lookup, then gateway `protect` middleware. |
+| Conversation endpoints return 500 | Chat service logs and MongoDB connection; check the forwarded `x-user-id` and collection validation. |
+| Agent request returns 502 | Agent logs, provider credentials/models, chat service availability, and conversation ownership. |
+| Logout appears to do nothing | Inspect `/api/auth/logout`; the server must return success before Firebase and Redux are cleared. |
+| Workspace is signed in but conversation list is empty | Check `GET /api/chat/get-conversation` and the chat service's MongoDB database. |
 
-## Self-test
+## Source map
 
-Cover the answer column and trace the relevant diagram from memory.
-
-| Question | Short answer |
+| Area | Entry points |
 | --- | --- |
-| Why can a reload hide the card before the server responds? | Redux starts at undefined. Only null shows the card. |
-| What proves the identity during login? | Firebase Admin verifies the ID token and reads the UID. |
-| Why can a returning user skip MongoDB? | The gateway can read the profile snapshot from Redis. |
-| What survives a Redux reset? | A valid browser cookie, its server-side session, the database record and possibly Firebase's persisted identity. |
-| Why could a 401 be followed by a successful login without clicking? | Firebase restored a saved account and createSession exchanged its token for a new session. |
-| Why might a profile component lose its ID on refresh? | Login supplies _id and the session snapshot supplies userId. |
-| Why does clearUser alone fail to log someone out permanently? | It only resets Redux. The cookie and Firebase identity can restore the user. |
-| Which files do you compare if Redis contains invalid JSON? | The auth controller's write and the gateway middleware's read. |
-| What is the first thing to inspect if the card reappears? | The GET /api/me response and any following POST /api/auth/login. |
+| Frontend entry and state | `frontend/src/main.jsx`, `App.jsx`, `redux/store.js`, `redux/userSlice.js`, `redux/conversationSlice.js` |
+| Sign-in/session/logout | `frontend/src/pages/Home.jsx`, `frontend/src/feature/getCurrentUser.js`, `frontend/src/feature/logout.js`, `frontend/utils/firebase.js` |
+| Chat UI and state | `frontend/src/workspace/Chat.jsx`, `Sidebar.jsx`, `useConversation.js`, `frontend/src/feature/getConversation.js`, `createConversation.js` |
+| Gateway | `backend/gateway/index.js`, `middleware/auth.middleware.js`, `utils/proxyWithHeaders.js` |
+| Auth | `backend/services/auth/index.js`, `routes/auth.route.js`, `controllers/auth.controller.js`, `models/user.model.js` |
+| Chat | `backend/services/chat/index.js`, `routes/chat.route.js`, `controllers/chat.controller.js`, `models/` |
+| Agent | `backend/services/agent/index.js`, `routes/agent.route.js`, `controllers/agent.controller.js`, `graph/`, `agents/` |
+| Shared Redis | `backend/shared/redis/redis.js`, `backend/docker-compose.yml` |
 
-## Keeping the guide current
+## Working limits
 
-When changing a route, update the HTTP table and both sides of the corresponding diagram. When changing a stored field, compare the login response, Redis writer, middleware and Redux consumers. Recheck the manual scenarios and keep proposed features separate from working behavior.
+- The browser profile can be restored by Firebase even after a Redis session expires; a refresh may silently create another backend session.
+- Login and refresh responses have different user shapes: login returns the MongoDB document (`_id`), while the Redis session snapshot uses `userId`. Consumers should account for both until the API response is normalized.
+- Cookie options currently target local HTTP development (`secure: false`, `SameSite=Strict`). Production deployment needs HTTPS and reviewed cookie/origin settings.
+- The frontend build/lint and route reachability do not validate a real Google account popup, Mongo data permissions, or every third-party model.

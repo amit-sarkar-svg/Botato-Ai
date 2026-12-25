@@ -4,7 +4,8 @@ const agentState = Annotation.Root({
     prompt: Annotation(),
     ai_response: Annotation(),
     agent: Annotation(),
-    conversationId: Annotation()
+    conversationId: Annotation(),
+    userId: Annotation()
 })
 
 export default agentState
