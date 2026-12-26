@@ -1,6 +1,14 @@
 import getModel from "../config/llmModel.js";
 
 const router = async (state) => {
+
+  if (state.agent && state.agent!=="auto") {
+    return {
+      ...state,
+      agent: state.agent,
+    };
+  }
+
   const llm = getModel("router");
   const prompt = `you are an agent router.
     Available agents:
@@ -49,9 +57,17 @@ const router = async (state) => {
     User Query: ${state.prompt}`;
 
   const response = await llm.invoke(prompt);
+  const content = Array.isArray(response?.content)
+    ? response.content.map((part) => part?.text ?? "").join(" ")
+    : response?.content;
+  const selected = String(content ?? "")
+    .trim()
+    .toLowerCase()
+    .match(/\b(chat|search|coding|pdf|ppt|image)\b/)?.[1];
+
   return {
     ...state,
-    agent: response.content.trim().toLowerCase(),
+    agent: selected || "chat",
   };
 };
 
