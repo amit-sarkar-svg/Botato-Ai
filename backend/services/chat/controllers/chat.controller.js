@@ -1,5 +1,22 @@
 import Conversation from "../models/conversation.model.js";
 import Message from "../models/message.model.js";
+import mongoose from "mongoose";
+
+const normalizeImages = (images) =>
+    Array.isArray(images)
+        ? images
+            .map((image) => {
+                const value = typeof image === "string" ? { url: image } : image;
+                if (!value || typeof value.url !== "string") return null;
+                return {
+                    url: value.url,
+                    ...(typeof value.description === "string"
+                        ? { description: value.description }
+                        : {}),
+                };
+            })
+            .filter(Boolean)
+        : [];
 
 const createConversation = async (req, res) => {
     try {
@@ -51,10 +68,20 @@ const updateConversation = async (req, res) => {
 
 const saveConversation = async (req, res) => {
     try {
-        const {conversationId, role, content} = req.body;
+        const { conversationId, role, content, agent } = req.body ?? {};
         const userId = req.get("x-user-id");
         if (!userId) {
             return res.status(401).json({ message: "User identity is required" });
+        }
+        if (
+            !mongoose.isValidObjectId(conversationId) ||
+            !["user", "assistant"].includes(role) ||
+            typeof content !== "string" ||
+            !content.trim() ||
+            (agent !== undefined &&
+                !["chat", "search", "coding", "pdf", "ppt", "image"].includes(agent))
+        ) {
+            return res.status(400).json({ message: "Provide a valid conversation, role, and message." });
         }
         const conversation = await Conversation.exists({ _id: conversationId, userId });
         if (!conversation) {
@@ -63,7 +90,9 @@ const saveConversation = async (req, res) => {
         const message = await Message.create({
             conversationId,
             role,
-            content
+            content,
+            ...(typeof agent === "string" ? { agent } : {}),
+            images: normalizeImages(req.body?.images),
         })
         res.status(201).json(message);
 
@@ -77,6 +106,9 @@ const getMessages = async (req, res) => {
     try {
         const conversationId = req.params.conversationId;
         const userId = req.get("x-user-id");
+        if (!mongoose.isValidObjectId(conversationId)) {
+            return res.status(400).json({ message: "Invalid conversation ID." });
+        }
         if (!userId || !await Conversation.exists({ _id: conversationId, userId })) {
             return res.status(404).json({ message: "Conversation not found" });
         }

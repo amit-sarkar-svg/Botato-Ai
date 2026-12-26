@@ -51,7 +51,7 @@ Do not paste real secrets into source control or issue reports. The Firebase web
 | `backend/gateway/.env` | `PORT=8000`, `FRONTEND_URL=http://localhost:5173`, `Auth_SERVICE=http://localhost:8001`, `Chat_SERVICE=http://localhost:8002`, `Agent_SERVICE=http://localhost:8003`, `REDIS_URL=redis://localhost:6379` |
 | `backend/services/auth/.env` | `PORT=8001`, `MONGO_URI=<auth-mongodb-uri>`, `REDIS_URL=redis://localhost:6379` |
 | `backend/services/chat/.env` | `PORT=8002`, `MONGO_URI=<chat-mongodb-uri>` |
-| `backend/services/agent/.env` | `PORT=8003`, `MONGO_URI=<agent-mongodb-uri>`, `CHAT_SERVICE=http://localhost:8002`, provider keys required by the configured models |
+| `backend/services/agent/.env` | `PORT=8003`, `MONGO_URI=<agent-mongodb-uri>`, `CHAT_SERVICE=http://localhost:8002`, provider keys required by the configured models, `TAVILY_API_KEY=<key>` for live Search results |
 | `backend/services/auth/serviceAccountKey.json` | Firebase Admin service-account credentials for the same Firebase project used by the web client |
 
 The Gateway's `FRONTEND_URL` must match the origin opened in the browser, including scheme and port. Firebase Authentication must have Google sign-in enabled and the browser hostname authorized. The checked-in frontend `.env` is local development configuration; never put private keys there.
@@ -162,7 +162,7 @@ The gateway protects `/api/chat/*` using the Redis session and forwards the user
 5. The agent service saves the assistant response through the chat service and returns `{ conversationId, agent, ai_response }`.
 6. The frontend renders the response and refreshes persisted messages if a request fails after a conversation exists.
 
-Agent behavior depends on the configured providers and credentials. The graph's agent nodes and model implementations are in `backend/services/agent/agents/`, `graph/`, and `config/`. Creating a node name in the router does not by itself guarantee that its external provider configuration works.
+Agent behavior depends on the configured providers and credentials. The Search agent requires `TAVILY_API_KEY`; without it, it gives the chat model an empty search context and the model is instructed not to invent current facts. The graph's agent nodes and model implementations are in `backend/services/agent/agents/`, `graph/`, and `config/`.
 
 ## HTTP reference
 
