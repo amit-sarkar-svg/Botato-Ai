@@ -42,6 +42,7 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
   const [input, setInput] = useState('')
+  const [selectedAgent, setSelectedAgent] = useState('auto')
   const key = 'botato-library-' + (user?.userId || user?._id || 'guest')
   const [library, setLibrary] = useState(() =>
     readLocal(key, { saved: [], projects: {} }),
@@ -142,7 +143,7 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
       setAttached(null)
     }
     setTab('activity')
-    const ok = await chat.send(prompt)
+    const ok = await chat.send(prompt, selectedAgent)
     if (!ok && !regenerate) setDraft((value) => value || prompt)
     if (
       ok &&
@@ -242,7 +243,17 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
           </div>
         </header>
         <Chat
-          {...{ chat, draft, setDraft, send, copy, attached, setAttached }}
+          {...{
+            chat,
+            draft,
+            setDraft,
+            send,
+            copy,
+            attached,
+            setAttached,
+            selectedAgent,
+            setSelectedAgent,
+          }}
           notify={setNotice}
           agentsOpen={() => open('agents')}
         />
@@ -273,7 +284,39 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
         >
           {modal === 'agents' && (
             <>
-              <p>The router selects an agent from your prompt.</p>
+              <p>
+                Each request starts at the router. Auto chooses a specialist
+                from your prompt; selecting a mode sends directly to that agent.
+              </p>
+              <div className="graph-map" aria-label="LangGraph workflow diagram">
+                <div className="graph-start">
+                  START<span>prompt + state</span>
+                </div>
+                <div className="graph-link"><i /></div>
+                <div className="graph-router">
+                  <FiCpu />
+                  <span>Router agent</span>
+                  <small>Auto mode classifies the task</small>
+                </div>
+                <div className="graph-branches" aria-hidden="true">
+                  <span /><span /><span /><span /><span /><span />
+                </div>
+                <div className="graph-nodes">
+                  {agents.map(({ id, name, Icon, color }) => (
+                    <div className="graph-node" key={id}>
+                      <span className={'tile-icon ' + color}><Icon /></span>
+                      <strong>{name}</strong>
+                      <small>{id}</small>
+                    </div>
+                  ))}
+                </div>
+                <div className="graph-return"><span /></div>
+                <div className="graph-end">END</div>
+                <div className="graph-caption">
+                  <span>Search → Chat → END</span>
+                  <span>Other specialist → END</span>
+                </div>
+              </div>
               {agents.map(({ id, name, description, Icon, color }) => (
                 <div className="roster" key={id}>
                   <span className={'tile-icon ' + color}>
@@ -283,7 +326,7 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
                     <strong>{name}</strong>
                     <small>{description}</small>
                   </span>
-                  <em>{id === 'chat' ? 'Available' : 'Planned'}</em>
+                  <em>Ready</em>
                 </div>
               ))}
             </>

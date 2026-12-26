@@ -4,7 +4,10 @@ import { addMessage, getMemory } from "../config/memory.js";
 
 
 export async function agent(req, res) {
-    const { prompt, conversationId } = req.body ?? {};
+    const { prompt, conversationId, agent } = req.body ?? {};
+    const requestedAgent = ["auto", "chat", "search", "coding", "pdf", "ppt", "image"].includes(agent)
+        ? agent
+        : "auto";
 
     const userId = req.get("x-user-id");
     if (!userId) return res.status(401).json({ message: "Sign in to send a message." });
@@ -24,7 +27,7 @@ export async function agent(req, res) {
         await getMemory(conversationId, userId);
         await save("user", prompt);
         await addMessage(conversationId, userId, "user", prompt);
-        const result = await graph.invoke({ prompt, conversationId, userId });
+        const result = await graph.invoke({ prompt, conversationId, userId, agent: requestedAgent });
         if (typeof result.ai_response !== "string" || !result.ai_response.trim()) {
             return res.status(502).json({ message: "The selected agent returned no reply." });
         }

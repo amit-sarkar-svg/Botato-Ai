@@ -7,10 +7,12 @@ import {
   FiCheckCircle,
   FiCopy,
   FiCpu,
+  FiGitBranch,
   FiPaperclip,
   FiRepeat,
   FiSquare,
   FiX,
+  FiZap,
 } from 'react-icons/fi'
 import { agents, suggestions } from './catalog'
 import { Orbit } from './Brand'
@@ -62,6 +64,8 @@ export default function Chat({
   attached,
   setAttached,
   agentsOpen,
+  selectedAgent,
+  setSelectedAgent,
 }) {
   const area = useRef(null)
   const upload = useRef(null)
@@ -200,11 +204,57 @@ export default function Chat({
               <FiX />
             </button>
           )}
+          <div className="agent-modes" role="group" aria-label="Choose an agent">
+            <button
+              type="button"
+              className={'mode-chip auto-mode ' + (selectedAgent === 'auto' ? 'active' : '')}
+              aria-pressed={selectedAgent === 'auto'}
+              onClick={() => setSelectedAgent('auto')}
+            >
+              <FiZap />Auto
+            </button>
+            {agents.map(({ id, name, Icon }) => {
+              const label = {
+                chat: 'Chat',
+                search: 'Search',
+                coding: 'Coding',
+                pdf: 'PDF',
+                ppt: 'PPT',
+                image: 'Image',
+              }[id]
+              return (
+                <button
+                  type="button"
+                  key={id}
+                  title={name}
+                  aria-label={name}
+                  aria-pressed={selectedAgent === id}
+                  className={'mode-chip ' + (selectedAgent === id ? 'active' : '')}
+                  onClick={() => setSelectedAgent(id)}
+                >
+                  <Icon /><span>{label}</span>
+                </button>
+              )
+            })}
+            <button
+              type="button"
+              className="mode-info"
+              onClick={agentsOpen}
+              title="View agent workflow"
+            >
+              <FiGitBranch />
+              <span>Workflow</span>
+            </button>
+          </div>
           <textarea
             ref={area}
             rows="1"
             aria-label="Message your agents"
-            placeholder="Describe a task for your agents…"
+            placeholder={
+              selectedAgent === 'auto'
+                ? 'Describe what you want to make…'
+                : `Ask ${agents.find((agent) => agent.id === selectedAgent)?.name}…`
+            }
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -236,10 +286,12 @@ export default function Chat({
               onChange={attach}
             />
             <span className="divider" />
-            <button type="button" className="routing" onClick={agentsOpen}>
+            <span className="routing">
               <FiCpu />
-              Auto routing
-            </button>
+              {selectedAgent === 'auto'
+                ? 'Auto routing'
+                : `${agents.find((agent) => agent.id === selectedAgent)?.name} selected`}
+            </span>
             {chat.running ? (
               <button
                 type="button"

@@ -74,7 +74,7 @@ export function useConversation(user) {
     }
   }
 
-  async function send(prompt) {
+  async function send(prompt, agent = 'auto') {
     if (!user || run.current || loading || !prompt.trim()) return
     const controller = (run.current = new AbortController())
     let current = id
@@ -109,7 +109,7 @@ export function useConversation(user) {
       )
       event('Request sent to agent router', 'sent')
       const reply = await sendMessage(
-        { conversationId: current, prompt },
+        { conversationId: current, prompt, agent },
         controller.signal,
       )
       dispatch(
