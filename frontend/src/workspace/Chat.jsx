@@ -129,6 +129,16 @@ export default function Chat({
           {chat.messages.map((m, i) => {
             const ai = m.role === 'assistant'
             const agent = agents.find((a) => a.id === m.agent)
+            const images = (Array.isArray(m.images) ? m.images : [])
+              .map((image) => (typeof image === 'string' ? { url: image } : image))
+              .filter((image) => {
+                if (typeof image?.url !== 'string') return false
+                try {
+                  return ['http:', 'https:'].includes(new URL(image.url).protocol)
+                } catch {
+                  return false
+                }
+              })
             return (
               <article
                 key={m._id || i}
@@ -144,6 +154,26 @@ export default function Chat({
                   </Suspense>
                 ) : (
                   <p>{m.content}</p>
+                )}
+                {images.length > 0 && (
+                  <div className="message-images">
+                    {images.map((image, imageIndex) => (
+                      <a
+                        key={image.url + imageIndex}
+                        href={image.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={image.description || 'Open image source'}
+                      >
+                        <img
+                          src={image.url}
+                          alt={image.description || `Related image ${imageIndex + 1}`}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      </a>
+                    ))}
+                  </div>
                 )}
                 {ai && (
                   <div className="response-actions">

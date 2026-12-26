@@ -7,11 +7,38 @@ import getModel from "../config/llmModel.js";
 import { getMemory } from "../config/memory.js";
 
 const chatAgent = async (state) => {
-  const llm = getModel("chat")
+  const llm = getModel("chat");
 
-  const history = await getMemory(state.conversationId, state.userId)
+  const history = await getMemory(state.conversationId, state.userId);
+  const searchResults = Array.isArray(state.searchResults)
+    ? state.searchResults
+    : [];
+  const images = Array.isArray(state.images) ? state.images : [];
+
+  const searchContext = searchResults.length
+    ? `Web search results:\n${searchResults
+        .map(
+          (result, index) =>
+            `${index + 1}. ${result.title}\n${result.content}\n${result.url}`,
+        )
+        .join("\n\n")}`
+    : "";
+
+  const imageContext = images.length
+    ? `Related image URLs:\n${images.map((image) => image.url).join("\n")}`
+    : "";
+
+  const searchFailureInstruction = state.searchFailed
+    ? "Web search failed. Tell the user that live results are unavailable and do not invent current facts. You may still answer from general knowledge, clearly labeling it as such."
+    : "";
 
   const systemPrompt = `You are a BotatoAi, an intelligent AI Assistant.
+
+  ${searchContext}
+  ${searchFailureInstruction}
+
+  ${imageContext}
+  Use the provided search results and image URLs when relevant. Include source links for claims drawn from search results.
 
   Rules:
   - For simple questions, greetings, keep the response concise and to the point.
@@ -43,12 +70,18 @@ const chatAgent = async (state) => {
     ),
   ]
 
-  const response = await llm.invoke(messages)
+  const response = await llm.invoke(messages);
+  const aiResponse = Array.isArray(response?.content)
+    ? response.content
+        .map((part) => (typeof part === "string" ? part : part?.text ?? ""))
+        .join("")
+    : response?.content;
 
   return {
     ...state,
-    ai_response: response.content
-  }
+    ai_response: typeof aiResponse === "string" ? aiResponse : "",
+    images,
+  };
 }
 
 export default chatAgent;

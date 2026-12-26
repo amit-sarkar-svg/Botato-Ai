@@ -117,6 +117,7 @@ export function useConversation(user) {
           role: 'assistant',
           content: reply.ai_response,
           agent: reply.agent,
+          images: Array.isArray(reply.images) ? reply.images : [],
           createdAt: new Date().toISOString(),
         }),
       )

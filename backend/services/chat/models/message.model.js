@@ -14,7 +14,17 @@ const messageSchema = new mongoose.Schema({
     content: {
         type: String,
         required: true
+    },
+    agent: {
+        type: String,
+        enum: ["chat", "search", "coding", "pdf", "ppt", "image"],
+        required: false
+    },
+    images: {
+        type: Array,
+        default: []
     }
+
 },{
     timestamps: true
 })
