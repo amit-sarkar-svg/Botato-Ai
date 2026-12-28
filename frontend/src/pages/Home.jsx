@@ -6,6 +6,7 @@ import {
   FiBookmark,
   FiBox,
   FiChevronRight,
+  FiCpu,
   FiEdit2,
   FiGrid,
   FiMenu,
@@ -156,8 +157,10 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
     try {
       await navigator.clipboard.writeText(text)
       setNotice('Copied to clipboard.')
+      return true
     } catch {
       setNotice('Clipboard unavailable. Select the text to copy it.')
+      return false
     }
   }
   const titles = {

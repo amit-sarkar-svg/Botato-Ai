@@ -9,6 +9,7 @@ const agentState = Annotation.Root({
     searchResults: Annotation(),
     images: Annotation(),
     searchFailed: Annotation(),
+    artifacts: Annotation(),
 })
 
 export default agentState

@@ -118,6 +118,7 @@ export function useConversation(user) {
           content: reply.ai_response,
           agent: reply.agent,
           images: Array.isArray(reply.images) ? reply.images : [],
+          artifacts: Array.isArray(reply.artifacts) ? reply.artifacts : [],
           createdAt: new Date().toISOString(),
         }),
       )

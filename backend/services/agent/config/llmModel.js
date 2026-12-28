@@ -1,5 +1,6 @@
 import { ChatGroq } from "@langchain/groq";
 import { ChatGoogle } from "@langchain/google";
+import { ChatOpenRouter } from "@langchain/openrouter";
 
 const groq = new ChatGroq({
     model: "openai/gpt-oss-120b",
@@ -7,6 +8,13 @@ const groq = new ChatGroq({
 });
 
 const gemini = new ChatGoogle({ model: "gemini-4-hydrogen" });
+
+const openrouter = new ChatOpenRouter({
+  model: "deepseek/deepseek-chat",
+  temperature: 0,
+  maxTokens: 2500,
+  // other params...
+});
 
 const getModel = (agent) => {
     switch (agent) {
@@ -17,7 +25,7 @@ const getModel = (agent) => {
             return groq;
 
         case "coding":
-            return gemini;
+            return openrouter;
     
         default:
             return groq;

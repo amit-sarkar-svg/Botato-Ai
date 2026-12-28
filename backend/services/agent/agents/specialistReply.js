@@ -3,7 +3,9 @@ import getModel from "../config/llmModel.js";
 
 export const specialistReply = async (state, instructions, modelName = "chat") => {
   const response = await getModel(modelName).invoke([
-    new SystemMessage(instructions),
+    new SystemMessage(
+      `${instructions}\nWhen the user asks for a table, format it as a valid GitHub Flavored Markdown table with a header and separator row. Use fenced code blocks with language tags for code.`,
+    ),
     new HumanMessage(state.prompt),
   ]);
   const content = Array.isArray(response?.content)

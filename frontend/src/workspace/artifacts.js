@@ -7,24 +7,65 @@ const extensions = {
   plaintext: 'txt',
 }
 
+const languageForName = (name = '') => {
+  const extension = name.split('.').pop()?.toLowerCase()
+  return ({
+    js: 'javascript',
+    jsx: 'jsx',
+    mjs: 'javascript',
+    cjs: 'javascript',
+    ts: 'typescript',
+    tsx: 'typescript',
+    py: 'python',
+    sh: 'bash',
+    html: 'html',
+    css: 'css',
+    json: 'json',
+    md: 'markdown',
+    yml: 'yaml',
+    yaml: 'yaml',
+  })[extension] || extension || 'text'
+}
+
 export function collectArtifacts(messages) {
   const files = []
   for (const message of messages.filter((item) => item.role === 'assistant')) {
+    const stored = (Array.isArray(message.artifacts) ? message.artifacts : [])
+      .flatMap((artifact) => {
+        if (!artifact || typeof artifact !== 'object') return []
+        const kind = artifact.kind || artifact.type || 'code'
+        const entries = Array.isArray(artifact.files) && artifact.files.length
+          ? artifact.files
+          : typeof artifact.content === 'string'
+            ? [artifact]
+            : []
+        return entries
+          .filter((file) => typeof file.name === 'string' && typeof file.content === 'string')
+          .map((file) => ({
+            kind,
+            language: file.language || artifact.language || languageForName(file.name),
+            name: file.name,
+            content: file.content,
+          }))
+      })
+    files.push(...stored)
     const body = message.content.replace(
       /^`{3}([^\n]*)\n([\s\S]*?)^`{3}[ \t]*$/gm,
       (_, info, content) => {
-        const [language = '', filename] = info.trim().split(/\s+/)
-        files.push({
-          kind: 'code',
-          language,
-          content,
-          name:
-            filename ||
-            'snippet-' +
-              (files.length + 1) +
-              '.' +
-              (extensions[language] || language || 'txt'),
-        })
+        if (!stored.length) {
+          const [language = '', filename] = info.trim().split(/\s+/)
+          files.push({
+            kind: 'code',
+            language,
+            content,
+            name:
+              filename ||
+              'snippet-' +
+                (files.length + 1) +
+                '.' +
+                (extensions[language] || language || 'txt'),
+          })
+        }
         return ''
       },
     )

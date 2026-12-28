@@ -38,10 +38,10 @@ export async function agent(req, res) {
 
     const selectedAgent = validAgents.has(requestedAgent) ? requestedAgent : "auto";
     const inputImages = normalizeImages(req.body?.images);
-    const save = (role, content, images = [], agent = undefined) =>
+    const save = (role, content, images = [], agent = undefined, artifacts = []) =>
         axios.post(
             `${process.env.CHAT_SERVICE}/save-conversation`,
-            { conversationId, role, content, images, agent },
+            { conversationId, role, content, images, agent, artifacts },
             { headers: { "x-user-id": userId }, timeout: 15000 },
         );
 
@@ -64,7 +64,16 @@ export async function agent(req, res) {
         }
 
         const responseImages = normalizeImages(result.images);
-        await save("assistant", responseText, responseImages, result.agent);
+        const responseArtifacts = Array.isArray(result.artifacts)
+            ? result.artifacts
+            : [];
+        await save(
+            "assistant",
+            responseText,
+            responseImages,
+            result.agent,
+            responseArtifacts,
+        );
         await addMessage(
             conversationId,
             userId,
@@ -78,6 +87,7 @@ export async function agent(req, res) {
             agent: result.agent,
             ai_response: responseText,
             images: responseImages,
+            artifacts: responseArtifacts,
         });
     } catch (error) {
         console.error("Agent request failed:", error.message);

@@ -6,7 +6,7 @@ import router from "./routes/chat.route.js";
 dotenv.config();
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 const PORT = process.env.PORT || 8001;
 
 app.use("/", router)

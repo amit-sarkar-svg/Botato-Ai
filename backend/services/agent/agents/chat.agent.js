@@ -56,7 +56,8 @@ const chatAgent = async (state) => {
   - Keep the response concise and to the point.
   - Use fenced code blocks with language tags for code.
   - Use inline code for short code snippets.
-  - Use tables for data.
+  - When the user asks for a table, return a valid GitHub Flavored Markdown table with a header row and separator row.
+  - Use tables for comparisons or structured data when they improve readability.
   - Use lists for points.
   - Use quotes for long responses.
   - Never write headings and content on the same line.`

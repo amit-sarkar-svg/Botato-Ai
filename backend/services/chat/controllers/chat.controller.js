@@ -18,6 +18,49 @@ const normalizeImages = (images) =>
             .filter(Boolean)
         : [];
 
+const normalizeArtifacts = (artifacts) =>
+    Array.isArray(artifacts)
+        ? artifacts
+            .slice(0, 100)
+            .map((artifact, index) => {
+                if (!artifact || typeof artifact !== "object") return null;
+                const files = Array.isArray(artifact.files)
+                    ? artifact.files
+                        .slice(0, 100)
+                        .filter(
+                            (file) =>
+                                file &&
+                                typeof file.name === "string" &&
+                                typeof file.content === "string",
+                        )
+                        .map((file) => ({
+                            name: file.name.slice(0, 500),
+                            content: file.content,
+                            ...(typeof file.language === "string"
+                                ? { language: file.language.slice(0, 80) }
+                                : {}),
+                        }))
+                    : [];
+                return {
+                    id: Number.isInteger(artifact.id) ? artifact.id : index,
+                    name: typeof artifact.name === "string"
+                        ? artifact.name.slice(0, 500)
+                        : `Artifact ${index + 1}`,
+                    type: typeof artifact.type === "string"
+                        ? artifact.type.slice(0, 80)
+                        : "file",
+                    ...(typeof artifact.language === "string"
+                        ? { language: artifact.language.slice(0, 80) }
+                        : {}),
+                    ...(typeof artifact.content === "string"
+                        ? { content: artifact.content }
+                        : {}),
+                    ...(files.length ? { files } : {}),
+                };
+            })
+            .filter(Boolean)
+        : [];
+
 const createConversation = async (req, res) => {
     try {
         const userId = req.headers["x-user-id"];
@@ -91,6 +134,7 @@ const saveConversation = async (req, res) => {
             conversationId,
             role,
             content,
+            artifacts: normalizeArtifacts(req.body?.artifacts),
             ...(typeof agent === "string" ? { agent } : {}),
             images: normalizeImages(req.body?.images),
         })
