@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { lazy, Suspense } from 'react'
 import {
   FiArrowUp,
@@ -17,6 +17,37 @@ import {
 import { agents, suggestions } from './catalog'
 import { Orbit } from './Brand'
 const Reply = lazy(() => import('./Reply'))
+
+function MessageImage({ image, index }) {
+  const [failed, setFailed] = useState(false)
+  const alt = image.description || `Generated image ${index + 1}`
+
+  return (
+    <a
+      className={failed ? 'message-image-link image-load-failed' : 'message-image-link'}
+      href={image.url}
+      target="_blank"
+      rel="noreferrer"
+      title={image.description || 'Open image'}
+    >
+      {failed ? (
+        <span className="image-load-message">
+          <FiBox aria-hidden="true" />
+          <span>Image preview unavailable. Open the image link to retry.</span>
+        </span>
+      ) : (
+        <img
+          src={image.url}
+          alt={alt}
+          loading="eager"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      )}
+    </a>
+  )
+}
 
 function Landing({ choose }) {
   return (
@@ -158,20 +189,11 @@ export default function Chat({
                 {images.length > 0 && (
                   <div className="message-images">
                     {images.map((image, imageIndex) => (
-                      <a
+                      <MessageImage
                         key={image.url + imageIndex}
-                        href={image.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={image.description || 'Open image source'}
-                      >
-                        <img
-                          src={image.url}
-                          alt={image.description || `Related image ${imageIndex + 1}`}
-                          loading="lazy"
-                          referrerPolicy="no-referrer"
-                        />
-                      </a>
+                        image={image}
+                        index={imageIndex}
+                      />
                     ))}
                   </div>
                 )}

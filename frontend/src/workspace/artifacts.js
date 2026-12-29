@@ -123,6 +123,23 @@ export function collectArtifacts(messages, latestOnly = false) {
         files.push({ kind, url: url.href, name: url.pathname.split('/').pop() })
       }
     }
+    for (const [index, image] of (Array.isArray(message.images) ? message.images : []).entries()) {
+      const url = typeof image === 'string' ? image : image?.url
+      if (typeof url !== 'string' || files.some((file) => file.kind === 'image' && file.url === url)) continue
+      try {
+        const parsed = new URL(url, location.origin)
+        if (!['http:', 'https:'].includes(parsed.protocol)) continue
+        files.push({
+          kind: 'image',
+          url: parsed.href,
+          name: typeof image?.name === 'string'
+            ? image.name
+            : `Generated image ${index + 1}`,
+        })
+      } catch {
+        continue
+      }
+    }
   }
   return files
 }

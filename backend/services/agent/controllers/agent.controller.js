@@ -12,6 +12,9 @@ const normalizeImages = (images) =>
                 if (!value || typeof value.url !== "string") return null;
                 return {
                     url: value.url,
+                    ...(typeof value.name === "string"
+                        ? { name: value.name.slice(0, 200) }
+                        : {}),
                     ...(typeof value.description === "string"
                         ? { description: value.description }
                         : {}),

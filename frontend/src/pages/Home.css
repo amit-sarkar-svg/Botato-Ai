@@ -550,6 +550,44 @@
 .assistant p {
   margin: 8px 0;
 }
+.message-images {
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin:12px 0;
+}
+.message-images .message-image-link {
+  display:block;
+  max-width:min(100%,560px);
+  overflow:hidden;
+  border:1px solid var(--border);
+  border-radius:13px;
+  background:var(--surface);
+}
+.message-images img {
+  display:block;
+  width:auto;
+  max-width:100%;
+  max-height:480px;
+  object-fit:contain;
+}
+.image-load-failed {
+  width:min(100%,560px);
+  text-decoration:none;
+}
+.image-load-message {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  min-height:84px;
+  padding:14px 16px;
+  color:var(--dim);
+  font-size:13px;
+}
+.image-load-message svg {
+  flex:none;
+  color:var(--accent);
+}
 .response-actions {
   display: flex;
   color: var(--dim);

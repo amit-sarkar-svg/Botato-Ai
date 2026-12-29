@@ -157,6 +157,7 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
             role: 'assistant',
             content: ok.ai_response,
             artifacts: ok.artifacts,
+            images: ok.images,
           },
         ])
       : []
