@@ -592,6 +592,36 @@
   padding: 0 18px;
   overflow: auto;
 }
+.inspector.collapsed {
+  width: 54px;
+  padding: 0 7px;
+  overflow: hidden;
+}
+.inspector.collapsed .panel-head {
+  justify-content: center;
+  margin: 0 -7px;
+  padding: 0;
+}
+.inspector-rail {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding-top: 12px;
+}
+.inspector-rail .icon { position:relative; }
+.inspector-rail .rail-artifacts small {
+  position:absolute;
+  right:-3px;
+  top:-3px;
+  min-width:15px;
+  padding:0 3px;
+  border:1px solid var(--panel);
+  border-radius:8px;
+  background:var(--accent);
+  color:var(--on-primary);
+  font:9px/13px ui-monospace,monospace;
+  text-align:center;
+}
 .panel-head {
   margin: 0 -18px;
   padding: 0 18px;
@@ -738,6 +768,22 @@
 .preview p {
   padding: 12px;
 }
+.code-artifact-empty {
+  display:grid;
+  justify-items:center;
+  gap:7px;
+  min-height:120px;
+  padding:24px 14px;
+  color:var(--dim);
+  text-align:center;
+}
+.code-artifact-empty > svg {
+  width:24px;
+  height:24px;
+  color:var(--accent);
+}
+.code-artifact-empty strong { color:var(--muted); font-size:13px; }
+.code-artifact-empty p { max-width:190px; padding:0; font-size:11px; }
 .codeblock header {
   justify-content: space-between;
   min-height:39px;
@@ -941,6 +987,7 @@ dialog input {
     z-index: 5;
     width: min(320px, 90vw);
   }
+  .inspector.collapsed { width:54px; }
   .inspector-scrim,
   .nav-scrim {
     position: fixed;

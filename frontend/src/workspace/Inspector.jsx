@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import {
   FiActivity,
   FiBox,
   FiCheck,
   FiClock,
+  FiChevronLeft,
+  FiChevronRight,
   FiCpu,
   FiGrid,
   FiRadio,
@@ -20,6 +23,7 @@ export default function Inspector({
   notify,
   expand,
 }) {
+  const [collapsed, setCollapsed] = useState(false)
   const events = chat.events.length
     ? chat.events
     : chat.messages.map((m) => ({
@@ -27,11 +31,72 @@ export default function Inspector({
         time: m.createdAt,
         state: 'done',
       }))
+
+  function collapse() {
+    if (window.matchMedia('(max-width: 1199px)').matches) {
+      close()
+      return
+    }
+    setCollapsed(true)
+  }
+
+  if (collapsed) {
+    return (
+      <aside className="inspector collapsed" aria-label="Collapsed inspector">
+        <header className="panel-head">
+          <button
+            className="icon"
+            title="Expand inspector"
+            aria-label="Expand inspector"
+            onClick={() => setCollapsed(false)}
+          >
+            <FiChevronLeft />
+          </button>
+        </header>
+        <nav className="inspector-rail" aria-label="Inspector sections">
+          <button
+            className="icon"
+            title="Activity"
+            aria-label="Open activity"
+            aria-pressed={tab === 'activity'}
+            onClick={() => {
+              setTab('activity')
+              setCollapsed(false)
+            }}
+          >
+            <FiActivity />
+          </button>
+          <button
+            className="icon rail-artifacts"
+            title={`${files.length} artifacts`}
+            aria-label={`Open artifacts, ${files.length} files`}
+            aria-pressed={tab === 'files'}
+            onClick={() => {
+              setTab('files')
+              setCollapsed(false)
+            }}
+          >
+            <FiBox />
+            <small>{files.length}</small>
+          </button>
+        </nav>
+      </aside>
+    )
+  }
+
   return (
     <aside className="inspector">
       <header className="panel-head">
         <FiActivity />
         <strong>Run inspector</strong>
+        <button
+          className="icon collapse-inspector"
+          title="Collapse inspector"
+          aria-label="Collapse inspector"
+          onClick={collapse}
+        >
+          <FiChevronRight />
+        </button>
         <button className="icon close" title="Close inspector" onClick={close}>
           <FiX />
         </button>

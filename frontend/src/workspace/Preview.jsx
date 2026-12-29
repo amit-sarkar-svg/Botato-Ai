@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
-import { lazy, Suspense } from 'react'
-const Code = lazy(() => import('./Code'))
-import { FiCopy, FiDownload, FiFile, FiMaximize2 } from 'react-icons/fi'
+import { FiCode, FiCopy, FiDownload, FiFile, FiMaximize2 } from 'react-icons/fi'
 
 async function fetchFile(file, signal) {
   const url = new URL(file.url)
@@ -117,9 +115,11 @@ export default function Preview({ file, copy, notify, expand }) {
       </header>
       <div className="preview-body">
         {file.kind === 'code' ? (
-          <Suspense fallback={<pre>{file.content}</pre>}>
-            <Code {...file} />
-          </Suspense>
+          <div className="code-artifact-empty">
+            <FiCode />
+            <strong>Source file</strong>
+            <p>Open the code block in the chat reply to read the source.</p>
+          </div>
         ) : file.kind === 'image' ? (
           <img src={file.url} alt={file.name} />
         ) : file.kind === 'pdf' ? (
@@ -144,7 +144,7 @@ export default function Preview({ file, copy, notify, expand }) {
             Original file
           </a>
         )}
-        {expand && (
+        {expand && file.kind !== 'code' && (
           <button title="Expand preview" onClick={expand}>
             <FiMaximize2 />
           </button>

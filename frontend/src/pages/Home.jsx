@@ -48,7 +48,10 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
   const [library, setLibrary] = useState(() =>
     readLocal(key, { saved: [], projects: {} }),
   )
-  const files = useMemo(() => collectArtifacts(chat.messages), [chat.messages])
+  const files = useMemo(
+    () => collectArtifacts(chat.messages, true),
+    [chat.messages],
+  )
   const current = chat.history.find((c) => c._id === chat.id)
   useEffect(() => {
     document.documentElement.dataset.theme = theme

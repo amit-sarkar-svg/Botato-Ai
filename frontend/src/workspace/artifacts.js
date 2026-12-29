@@ -5,6 +5,11 @@ const extensions = {
   bash: 'sh',
   shell: 'sh',
   plaintext: 'txt',
+  cpp: 'cpp',
+  csharp: 'cs',
+  ruby: 'rb',
+  kotlin: 'kt',
+  powershell: 'ps1',
 }
 
 const languageForName = (name = '') => {
@@ -24,12 +29,40 @@ const languageForName = (name = '') => {
     md: 'markdown',
     yml: 'yaml',
     yaml: 'yaml',
+    c: 'c',
+    h: 'c',
+    cc: 'cpp',
+    cpp: 'cpp',
+    cxx: 'cpp',
+    hpp: 'cpp',
+    cs: 'csharp',
+    php: 'php',
+    rb: 'ruby',
+    swift: 'swift',
+    kt: 'kotlin',
+    kts: 'kotlin',
+    dart: 'dart',
+    r: 'r',
+    lua: 'lua',
+    pl: 'perl',
+    ps1: 'powershell',
+    sql: 'sql',
+    toml: 'toml',
+    xml: 'xml',
+    graphql: 'graphql',
+    gql: 'graphql',
+    sol: 'solidity',
   })[extension] || extension || 'text'
 }
 
-export function collectArtifacts(messages) {
+export function collectArtifacts(messages, latestOnly = false) {
   const files = []
-  for (const message of messages.filter((item) => item.role === 'assistant')) {
+  const assistantMessages = latestOnly
+    ? messages.at(-1)?.role === 'assistant'
+      ? [messages.at(-1)]
+      : []
+    : messages.filter((item) => item.role === 'assistant')
+  for (const message of assistantMessages) {
     const stored = (Array.isArray(message.artifacts) ? message.artifacts : [])
       .flatMap((artifact) => {
         if (!artifact || typeof artifact !== 'object') return []
@@ -49,20 +82,20 @@ export function collectArtifacts(messages) {
           }))
       })
     files.push(...stored)
+    let messageFileCount = 0
     const body = message.content.replace(
       /^`{3}([^\n]*)\n([\s\S]*?)^`{3}[ \t]*$/gm,
       (_, info, content) => {
         if (!stored.length) {
           const [language = '', filename] = info.trim().split(/\s+/)
+          messageFileCount += 1
           files.push({
             kind: 'code',
             language,
             content,
             name:
               filename ||
-              'snippet-' +
-                (files.length + 1) +
-                '.' +
+              'snippet-' + messageFileCount + '.' +
                 (extensions[language] || language || 'txt'),
           })
         }

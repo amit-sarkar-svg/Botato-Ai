@@ -21,17 +21,41 @@ const codeLanguage = (filename) => {
         cjs: "javascript",
         ts: "typescript",
         tsx: "typescript",
+        c: "c",
+        h: "c",
+        cc: "cpp",
+        cpp: "cpp",
+        cxx: "cpp",
+        hpp: "cpp",
+        cs: "csharp",
+        php: "php",
+        rb: "ruby",
+        swift: "swift",
+        kt: "kotlin",
+        kts: "kotlin",
+        dart: "dart",
+        r: "r",
+        lua: "lua",
+        pl: "perl",
+        ps1: "powershell",
         json: "json",
         py: "python",
         sh: "bash",
         bash: "bash",
         yml: "yaml",
         yaml: "yaml",
-        md: "markdown",
+        toml: "toml",
+        xml: "xml",
+        graphql: "graphql",
+        gql: "graphql",
         sql: "sql",
+        dockerfile: "dockerfile",
+        makefile: "makefile",
+        md: "markdown",
         java: "java",
         go: "go",
         rs: "rust",
+        sol: "solidity",
     })[extension] || "text";
 };
 
@@ -118,23 +142,12 @@ const codingAgent = async (params) => {
 
             Generate the requested project.
 
-            Default stack:
-            - HTML
-            - CSS
-            - JavaScript
-            - Node.js
-            - Express
-            - MongoDB
-            - Mongoose
-            - JWT
-            - Bcrypt
-            - Cors
-            - Dotenv
-            - Nodemon
-            - Lint
-
-            use React / Next.js if only explicitly requested.
-            Otherwise, use the default stack.
+            Respect the programming language and framework the user requests.
+            Do not replace a requested language with the default stack.
+            If no language is specified, choose the language best suited to the task and briefly state your choice.
+            Support Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust,
+            Ruby, PHP, Swift, Kotlin, Dart, R, Lua, Perl, PowerShell, SQL,
+            Bash, HTML, CSS, and other suitable languages.
 
             Rules:
             - Responsive
@@ -202,7 +215,7 @@ const codingAgent = async (params) => {
 
     return specialistReply(
         params,
-        "You are Botato AI's coding specialist. Review, explain, debug, optimize, convert, and document code accurately. Use fenced code blocks with language tags. Do not claim to have run or executed code.",
+        "You are Botato AI's coding specialist. Review, explain, debug, optimize, convert, and document code accurately. Honor the language the user requests and support Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, Ruby, PHP, Swift, Kotlin, Dart, SQL, Bash, and other suitable languages. Put complete code in fenced blocks tagged with the correct language. Do not claim to have run or executed code.",
         "coding",
     );
 }
