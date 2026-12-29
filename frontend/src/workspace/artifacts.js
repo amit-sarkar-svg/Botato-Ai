@@ -67,19 +67,39 @@ export function collectArtifacts(messages, latestOnly = false) {
       .flatMap((artifact) => {
         if (!artifact || typeof artifact !== 'object') return []
         const kind = artifact.kind || artifact.type || 'code'
+        const result = []
+        if (typeof artifact.url === 'string') {
+          try {
+            const url = new URL(artifact.url, location.origin)
+            const embeddedPdf =
+              url.protocol === 'data:' &&
+              /^data:application\/pdf;base64,/i.test(artifact.url) &&
+              artifact.url.length <= 90000
+            if (['http:', 'https:'].includes(url.protocol) || embeddedPdf) {
+              result.push({
+                kind,
+                url: url.href,
+                name: typeof artifact.name === 'string' ? artifact.name : 'Generated file',
+              })
+            }
+          } catch {
+            // Ignore malformed artifact URLs; other text artifacts can still render.
+          }
+        }
         const entries = Array.isArray(artifact.files) && artifact.files.length
           ? artifact.files
           : typeof artifact.content === 'string'
             ? [artifact]
             : []
-        return entries
+        result.push(...entries
           .filter((file) => typeof file.name === 'string' && typeof file.content === 'string')
           .map((file) => ({
             kind,
             language: file.language || artifact.language || languageForName(file.name),
             name: file.name,
             content: file.content,
-          }))
+          })))
+        return result
       })
     files.push(...stored)
     let messageFileCount = 0

@@ -26,6 +26,9 @@ const getModel = (agent) => {
 
         case "coding":
             return openrouter;
+
+        case "pdf":
+            return groq;
     
         default:
             return groq;

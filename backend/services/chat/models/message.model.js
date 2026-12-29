@@ -14,6 +14,7 @@ const artifactSchema = new mongoose.Schema({
     id: Number,
     name: String,
     type: String,
+    url: String,
     language: String,
     content: String,
     files: [fileSchema],

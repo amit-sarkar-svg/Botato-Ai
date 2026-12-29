@@ -90,6 +90,7 @@ function Office({ file }) {
     </>
   )
 }
+
 export default function Preview({ file, copy, notify, expand }) {
   async function download() {
     try {
@@ -123,11 +124,7 @@ export default function Preview({ file, copy, notify, expand }) {
         ) : file.kind === 'image' ? (
           <img src={file.url} alt={file.name} />
         ) : file.kind === 'pdf' ? (
-          <iframe
-            title={file.name}
-            src={file.url}
-            sandbox="allow-same-origin"
-          />
+          <iframe title={file.name} src={file.url} />
         ) : ['pptx', 'docx'].includes(file.kind) ? (
           <Office file={file} />
         ) : (

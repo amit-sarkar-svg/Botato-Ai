@@ -52,6 +52,9 @@ const normalizeArtifacts = (artifacts) =>
                     type: typeof artifact.type === "string"
                         ? artifact.type.slice(0, 80)
                         : "file",
+                    ...(typeof artifact.url === "string"
+                        ? { url: artifact.url.slice(0, 90000) }
+                        : {}),
                     ...(typeof artifact.language === "string"
                         ? { language: artifact.language.slice(0, 80) }
                         : {}),

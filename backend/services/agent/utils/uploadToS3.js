@@ -8,8 +8,8 @@ export const uploadToS3 = async (filename, buffer, contentType) => {
     if (!filename || !Buffer.isBuffer(buffer) || !buffer.length) {
         throw new Error("A filename and non-empty image buffer are required for S3 upload.");
     }
-    if (!contentType?.startsWith("image/")) {
-        throw new Error("S3 upload only accepts image content.");
+    if (!contentType || !["application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif"].includes(contentType)) {
+        throw new Error("S3 upload only accepts PDF and supported image content.");
     }
 
     await s3.send(
