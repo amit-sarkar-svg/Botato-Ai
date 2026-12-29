@@ -145,6 +145,7 @@ const codingAgent = async (params) => {
             Respect the programming language and framework the user requests.
             Do not replace a requested language with the default stack.
             If no language is specified, choose the language best suited to the task and briefly state your choice.
+            For a website with no requested framework, prefer browser-ready HTML, CSS, and JavaScript files that can run in the built-in preview. Avoid package imports or build steps unless the user asks for them.
             Support Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust,
             Ruby, PHP, Swift, Kotlin, Dart, R, Lua, Perl, PowerShell, SQL,
             Bash, HTML, CSS, and other suitable languages.

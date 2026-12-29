@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { signInWithPopup, signOut } from 'firebase/auth'
 import {
@@ -28,6 +28,8 @@ import Projects from '../workspace/Projects'
 import Dialog from '../workspace/Dialog'
 import Preview from '../workspace/Preview'
 import './Home.css'
+
+const WebsiteStudio = lazy(() => import('../workspace/WebsiteStudio'))
 
 function Workspace({ user, draft, setDraft, attached, setAttached }) {
   const dispatch = useDispatch()
@@ -149,11 +151,27 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
     setTab('activity')
     const ok = await chat.send(prompt, selectedAgent)
     if (!ok && !regenerate) setDraft((value) => value || prompt)
-    if (
-      ok &&
-      collectArtifacts([{ role: 'assistant', content: ok.ai_response }]).length
-    )
+    const generatedFiles = ok
+      ? collectArtifacts([
+          {
+            role: 'assistant',
+            content: ok.ai_response,
+            artifacts: ok.artifacts,
+          },
+        ])
+      : []
+    if (generatedFiles.length) {
       setTab('files')
+      const websiteFiles = generatedFiles.filter((file) => file.kind === 'code')
+      if (websiteFiles.some((file) => /\.html?$/i.test(file.name))) {
+        setExpanded({
+          kind: 'website',
+          name: 'Generated website',
+          files: websiteFiles,
+        })
+        setModal('preview')
+      }
+    }
     if (ok && window.innerWidth >= 1200) setInspector(true)
   }
   async function copy(text) {
@@ -284,7 +302,9 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
       )}
       {modal && (
         <Dialog
-          title={titles[modal]}
+          title={modal === 'preview' && expanded?.kind === 'website'
+            ? 'Website studio'
+            : titles[modal]}
           close={() => setModal('')}
           wide={modal === 'preview'}
         >
@@ -423,7 +443,13 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
             </form>
           )}
           {modal === 'preview' && (
-            <Preview file={expanded} copy={copy} notify={setNotice} />
+            expanded?.kind === 'website' ? (
+              <Suspense fallback={<div className="studio-loading">Loading website studio…</div>}>
+                <WebsiteStudio files={expanded.files} />
+              </Suspense>
+            ) : (
+              <Preview file={expanded} copy={copy} notify={setNotice} />
+            )
           )}
           {notice && <div role="status">{notice}</div>}
         </Dialog>

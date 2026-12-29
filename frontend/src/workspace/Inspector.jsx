@@ -8,6 +8,7 @@ import {
   FiChevronRight,
   FiCpu,
   FiGrid,
+  FiMonitor,
   FiRadio,
   FiX,
 } from 'react-icons/fi'
@@ -31,6 +32,8 @@ export default function Inspector({
         time: m.createdAt,
         state: 'done',
       }))
+  const websiteFiles = files.filter((file) => file.kind === 'code')
+  const hasWebsite = websiteFiles.some((file) => /\.html?$/i.test(file.name))
 
   function collapse() {
     if (window.matchMedia('(max-width: 1199px)').matches) {
@@ -165,15 +168,32 @@ export default function Inspector({
           )}
         </>
       ) : files.length ? (
-        files.map((f, i) => (
-          <Preview
-            key={i}
-            file={f}
-            copy={copy}
-            notify={notify}
-            expand={() => expand(f)}
-          />
-        ))
+        <>
+          {hasWebsite && (
+            <button
+              className="website-preview-launch"
+              onClick={() =>
+                expand({
+                  kind: 'website',
+                  name: 'Generated website',
+                  files: websiteFiles,
+                })
+              }
+            >
+              <FiMonitor />
+              Preview and edit website
+            </button>
+          )}
+          {files.map((f, i) => (
+            <Preview
+              key={i}
+              file={f}
+              copy={copy}
+              notify={notify}
+              expand={() => expand(f)}
+            />
+          ))}
+        </>
       ) : (
         <div className="ins-empty">
           <FiBox />
