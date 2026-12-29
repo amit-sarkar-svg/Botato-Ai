@@ -29,6 +29,9 @@ const getModel = (agent) => {
 
         case "pdf":
             return groq;
+
+        case "ppt":
+            return groq;
     
         default:
             return groq;

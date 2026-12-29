@@ -74,8 +74,12 @@ export function collectArtifacts(messages, latestOnly = false) {
             const embeddedPdf =
               url.protocol === 'data:' &&
               /^data:application\/pdf;base64,/i.test(artifact.url) &&
-              artifact.url.length <= 90000
-            if (['http:', 'https:'].includes(url.protocol) || embeddedPdf) {
+              artifact.url.length <= 1500000
+            const embeddedPptx =
+              url.protocol === 'data:' &&
+              /^data:application\/vnd\.openxmlformats-officedocument\.presentationml\.presentation;base64,/i.test(artifact.url) &&
+              artifact.url.length <= 1500000
+            if (['http:', 'https:'].includes(url.protocol) || embeddedPdf || embeddedPptx) {
               result.push({
                 kind,
                 url: url.href,
