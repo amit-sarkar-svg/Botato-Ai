@@ -1,25 +1,53 @@
-# Botato AI workspace
+# Frontend workspace
 
-Run `npm ci` and `npm run dev` in this directory. Set `VITE_SERVER_URL` to the gateway origin and `VITE_FIREBASE_API_KEY` to the client key for the configured Firebase project. The gateway's `FRONTEND_URL` must match the browser origin. See [the project guide](../PROJECT_GUIDE.md) for the Firebase, Redis and MongoDB setup. The agent service also needs its model credentials and a `CHAT_SERVICE` URL pointing to the chat service.
+The frontend is a React 19 application served by Vite. It provides Google sign-in, a chat workspace, conversation history, an inspector, artifact previews, local projects/library views, and a website studio.
 
-## Gateway integration
+## Run it
 
-| Action | Gateway route |
-| --- | --- |
-| Restore, establish, end session | GET /api/me, POST /api/auth/login, GET /api/auth/logout |
-| List and create conversations | GET /api/chat/get-conversation, POST /api/chat/create-conversation |
-| Read and rename a conversation | GET /api/chat/get-messages/:conversationId, POST /api/chat/update-conversation |
-| Run the router and save both turns | POST /api/agent/chat with prompt and conversationId |
+From this directory:
 
-The agent service persists both messages. Regenerate submits the previous prompt as a new turn. History restores message text and timestamps. The agent name is available on the run response only. The graph currently receives the latest prompt without earlier messages. To add conversational memory, load prior turns in the agent controller and include them in model input.
+```bash
+npm ci
+npm run dev
+```
 
-## Current backend boundaries
+Create an ignored `.env` file with:
 
-- The graph registers six agents. General chat implements model execution. The search, coding, image, PDF and presentation nodes still need implementations. The roster reflects this availability. Agent selection is automatic.
-- The inspector records browser request dispatch, confirmed conversation creation, returned agent results and errors. Reopened conversations use saved message timestamps. For live token streaming, progress and handoffs, expose a run identifier and an authenticated event stream carrying tokens and node lifecycle events. Persist run metadata for replay.
-- Stop waiting aborts the browser request. The server may still finish and save a reply. Server cancellation needs a run cancellation route and abort propagation into the graph.
-- Fenced code and supported Markdown file links in assistant responses populate the artifact panel. PDF uses the browser viewer. DOCX and PPTX have text previews, with slide navigation for PPTX. Older binary Office files download. File hosts must support access from the workspace origin, including CORS for downloads and Office previews. For native generation, implement the specialist nodes, store output files and return authorized file URLs, MIME types and filenames on runs and history.
-- Text and code attachments up to 32 KB are read on the device and included in the submitted prompt. Binary uploads and server-side upload progress need a multipart storage endpoint and attachment references on messages.
-- Saved conversations and project membership use account-scoped browser storage. Cross-device organization requires persistent fields or collection routes in the chat service.
+```dotenv
+VITE_SERVER_URL=http://localhost:8000
+VITE_FIREBASE_API_KEY=<web-api-key>
+```
 
-Run `npm run lint` and `npm run build` for static and production-build checks.
+In development, Axios sends same-origin `/api` requests and Vite proxies them to `VITE_SERVER_URL`. In preview/production, Axios uses `VITE_SERVER_URL` directly. Set the gateway's `FRONTEND_URL` to the exact browser origin and allow that origin in Firebase Authentication.
+
+The Firebase browser key is public configuration. Restrict it in Google Cloud/Firebase to the project's approved web APIs and origins. Never put Firebase Admin, model-provider, AWS, or Razorpay secrets in this file.
+
+## How startup and sign-in work
+
+1. `main.jsx` mounts the app with the Redux store. `App.jsx` requests the current backend user.
+2. `GET /api/me` checks the `sessionID` cookie through the gateway and Redis.
+3. If the backend session is missing, the frontend waits for Firebase's restored auth state. If a Firebase user exists, it gets an ID token and calls `POST /api/auth/login` to create a new backend session.
+4. The sign-in dialog opens only when the user chooses sign-in or a protected action requires it. It uses Google popup authentication and then the same backend login route.
+5. `GET /api/auth/logout` deletes the server session before Firebase and Redux are cleared.
+
+`userdata` in Redux has three states: `undefined` while restoration is pending, `null` when signed out, and a user object when signed in.
+
+## Workspace and API behavior
+
+- `useConversation.js` owns active conversation data, message submission, aborting browser requests, title updates, and artifact updates.
+- The chat service stores conversation and message documents in MongoDB. The gateway forwards `x-user-id` only after validating the session.
+- `POST /api/agent/chat` accepts a prompt, conversation ID, optional agent choice, and image metadata. The agent workflow saves both user and assistant turns through the chat service.
+- Generated files and images are returned as artifacts. PDF uses the browser PDF viewer; supported office formats have previews or download behavior in the workspace.
+- The Inspector shows request, agent, result, artifact, and error activity available to the browser. It is not a server-side tracing system.
+- The Billing API exists at `/api/billing/*`, but there is currently no billing page or Razorpay checkout UI in the frontend.
+
+See the [system architecture](../architecture.drawio), [frontend flow diagrams](frontend.drawio), and [project guide](../PROJECT_GUIDE.md) for the complete service setup and API details.
+
+## Useful commands
+
+```bash
+npm run dev
+npm run lint
+npm run build
+npm run preview
+```

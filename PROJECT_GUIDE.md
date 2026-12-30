@@ -1,36 +1,64 @@
-# Botato-Ai project guide
+# Botato AI: project guide
 
-Botato-Ai is a React workspace with Google sign-in, conversation history, an agent chat endpoint, and a file/artifact inspector. The browser application is served by Vite. An Express gateway handles browser API requests, then forwards authenticated chat and agent calls to separate services. Firebase verifies identity, MongoDB stores users and conversations, and Redis stores short lived browser sessions.
+This guide describes the checked-in application and its local development setup. Values such as service URLs and credentials belong in local `.env` files, not in source control.
 
-## Diagram index
+## Repository map
 
-Open each file in diagrams.net or the Draw.io editor in VS Code. All diagrams are editable and use a large canvas so service details and flow labels stay readable.
+| Path | Responsibility |
+| --- | --- |
+| `frontend/` | React/Vite workspace, Firebase browser sign-in, chat UI, conversation history, inspector, artifact previews, website studio |
+| `backend/gateway/` | Browser-facing Express API, CORS, cookie parsing, Redis session protection, downstream proxies |
+| `backend/services/auth/` | Firebase Admin token verification, user profiles, session creation/logout, guarded internal credit application |
+| `backend/services/chat/` | Conversation and message persistence in MongoDB, owner checks, artifact/message normalization |
+| `backend/services/agent/` | LangGraph routing and chat/search/code/PDF/PPT/image agent implementations |
+| `backend/services/billing/` | Plan catalog, Razorpay orders and verification, payment history, paid credit fulfillment |
+| `backend/shared/redis/` | Shared ioredis client used by auth/gateway and agent memory |
+| `backend/docker-compose.yml` | Local Redis container |
+| `README.md` | Project introduction, short setup, and browser API overview |
 
-| File | Pages | Use it to understand |
+## Architecture diagrams
+
+Open these editable files in diagrams.net or the Draw.io editor in VS Code:
+
+| Diagram | Pages | Contents |
 | --- | --- | --- |
-| [System architecture](architecture.drawio) | System overview | Browser, Vite proxy, gateway, auth, chat, agent, Firebase, MongoDB and Redis connections |
-| [Frontend](frontend/frontend.drawio) | 01 Refresh; 02 Google login | Redux session restoration, popup sign-in, API proxying, workspace state and errors |
-| [Backend](backend/backend.drawio) | 01 Create session; 02 Read session | Firebase token verification, user/session creation, cookie lookup and logout |
+| [System architecture](architecture.drawio) | System overview | Browser/Vite/gateway, auth, chat, agent, billing, Redis, MongoDB, Firebase, model providers, and Razorpay |
+| [Backend flows](backend/backend.drawio) | Create session; read session; billing flow | Authentication lifecycle, gateway session checks, logout, Razorpay verification and credit fulfillment |
+| [Frontend flows](frontend/frontend.drawio) | Refresh; Google login | Session restoration, popup sign-in, Redux state, failures, and workspace entry |
 
-## System overview
+The billing endpoints are available from the backend, but this frontend currently has no checkout UI. The backend billing flow diagram documents the API contract and the service-to-service flow.
+
+## Runtime architecture
 
 ```text
-Browser (React + Redux)
-    ├─ Firebase Auth: Google popup and persisted identity
-    └─ Axios /api/* → Vite development proxy → Express gateway :8000
-           ├─ /api/auth/* → Auth service :8001 → Firebase Admin, MongoDB, Redis
-           ├─ /api/me      → Redis session lookup in the gateway
-           ├─ /api/chat/*  → Chat service :8002 → MongoDB
-           └─ /api/agent/* → Agent service :8003 → model providers + Chat service
+Browser (React + Redux + Firebase Auth)
+  └─ /api/* → Vite proxy (development) → Express gateway :8000
+      ├─ /api/auth/*      → Auth :8001 → Firebase Admin, MongoDB, Redis
+      ├─ /api/me          → Gateway Redis session lookup
+      ├─ /api/chat/*      → Chat :8002 → MongoDB
+      ├─ /api/agent/*     → Agent :8003 → Chat, Redis memory, model/search/S3 providers
+      └─ /api/billing/*   → Billing :8004 → Razorpay, MongoDB, Auth internal payment route
 ```
 
-During development Axios uses relative `/api/...` paths. Vite forwards those paths to `VITE_SERVER_URL` (normally the gateway at port 8000). This keeps browser requests on the frontend origin and avoids browser-side `localhost` resolution and cross-origin cookie issues. In a production build Axios uses `VITE_SERVER_URL` directly; the deployed gateway must allow the exact frontend origin and credentials.
+MongoDB can be one server with separate service databases or collections; each service reads its own `MONGO_URI`. Redis is shared by gateway and auth for browser sessions and by agent for short-lived conversation memory. Agent-to-chat and billing-to-auth requests use service URLs from their local environment.
 
-## Start the project locally
+In development, browser requests use relative `/api` paths and Vite forwards them to `VITE_SERVER_URL`. In a production build, Axios uses `VITE_SERVER_URL` directly. Set gateway `FRONTEND_URL` to the browser origin exactly, including scheme and port, and configure the deployed gateway to allow credentials.
 
-Requirements: a supported Node.js version, npm, Docker (or a Redis instance), MongoDB, Firebase web and Admin credentials, and provider keys used by the agent service.
+## Requirements
 
-### Install packages
+- Node.js and npm compatible with the installed Vite/React toolchain.
+- MongoDB reachable from auth, chat, agent, and billing.
+- Redis; the included Compose file starts Redis for local development.
+- A Firebase project with Google sign-in enabled, a browser app config, and an Admin service account for the same project.
+- Groq and OpenRouter credentials for configured chat/coding models; Tavily for live search.
+- AWS S3 access and a bucket for durable generated artifacts. Some image generation can return a temporary provider URL when S3 is unavailable and the no-key provider is in use.
+- Razorpay test/live API keys for paid billing orders.
+
+Features that do not need a configured external provider can still be explored without all provider credentials. The service will report provider errors when a requested agent requires missing credentials.
+
+## Install packages
+
+Run from the repository root:
 
 ```bash
 npm --prefix frontend ci
@@ -39,173 +67,171 @@ npm --prefix backend/gateway ci
 npm --prefix backend/services/auth ci
 npm --prefix backend/services/chat ci
 npm --prefix backend/services/agent ci
+npm --prefix backend/services/billing ci
 ```
 
-### Configure environment
+Each backend service has its own package manifest and lockfile. The shared Redis client imports ioredis from `backend/package.json`.
 
-Do not paste real secrets into source control or issue reports. The Firebase web API key is included in browser code at build time and must be restricted in Firebase/Google Cloud settings. The Admin service account and model provider keys are server-only.
+## Environment configuration
 
-| File | Required settings |
+Create ignored `.env` files in the locations below. `.env`, `.env.*`, and Firebase Admin service-account JSON are excluded from Git. Use placeholder values in documentation and never commit provider secrets.
+
+| File | Required or useful values |
 | --- | --- |
-| `frontend/.env` | `VITE_SERVER_URL=http://localhost:8000`, `VITE_FIREBASE_API_KEY=<web-api-key>` |
-| `backend/gateway/.env` | `PORT=8000`, `FRONTEND_URL=http://localhost:5173`, `Auth_SERVICE=http://localhost:8001`, `Chat_SERVICE=http://localhost:8002`, `Agent_SERVICE=http://localhost:8003`, `REDIS_URL=redis://localhost:6379` |
-| `backend/services/auth/.env` | `PORT=8001`, `MONGO_URI=<auth-mongodb-uri>`, `REDIS_URL=redis://localhost:6379` |
-| `backend/services/chat/.env` | `PORT=8002`, `MONGO_URI=<chat-mongodb-uri>` |
-| `backend/services/agent/.env` | `PORT=8003`, `MONGO_URI=<agent-mongodb-uri>`, `CHAT_SERVICE=http://localhost:8002`, provider keys required by the configured models, `TAVILY_API_KEY=<key>` for live Search results, `AWS_REGION` and `AWS_BUCKET_NAME` plus AWS credentials or an IAM role for generated images, optional `POLLINATIONS_API_KEY=<key>` for authenticated image generation |
-| `backend/services/auth/serviceAccountKey.json` | Firebase Admin service-account credentials for the same Firebase project used by the web client |
+| `frontend/.env` | `VITE_SERVER_URL=http://localhost:8000`; `VITE_FIREBASE_API_KEY=<browser-app-api-key>` |
+| `backend/gateway/.env` | `PORT=8000`; `FRONTEND_URL=http://localhost:5173`; `Auth_SERVICE=http://localhost:8001`; `Chat_SERVICE=http://localhost:8002`; `Agent_SERVICE=http://localhost:8003`; `Billing_SERVICE=http://localhost:8004`; `REDIS_URL=redis://localhost:6379` |
+| `backend/services/auth/.env` | `PORT=8001`; `MONGO_URI=<auth-database-uri>`; `REDIS_URL=redis://localhost:6379`; `INTERNAL_SERVICE_SECRET=<long-random-shared-secret>` |
+| `backend/services/auth/serviceAccountKey.json` | Firebase Admin service account for the same Firebase project as the browser app; ignored by Git |
+| `backend/services/chat/.env` | `PORT=8002`; `MONGO_URI=<chat-database-uri>` |
+| `backend/services/agent/.env` | `PORT=8003`; `MONGO_URI=<agent-database-uri>`; `REDIS_URL=redis://localhost:6379`; `CHAT_SERVICE=http://localhost:8002`; `GROQ_API_KEY`; `OPENROUTER_API_KEY`; `TAVILY_API_KEY`; `AWS_REGION`; `AWS_BUCKET_NAME`; AWS credentials or an instance/task role; optional `POLLINATIONS_API_KEY` |
+| `backend/services/billing/.env` | `PORT=8004`; `MONGO_URI=<billing-database-uri>`; `RAZORPAY_KEY_ID`; `RAZORPAY_KEY_SECRET`; `AUTH_SERVICE=http://localhost:8001`; the same `INTERNAL_SERVICE_SECRET` value as auth |
 
-The Gateway's `FRONTEND_URL` must match the origin opened in the browser, including scheme and port. Firebase Authentication must have Google sign-in enabled and the browser hostname authorized. The checked-in frontend `.env` is local development configuration; never put private keys there.
+The billing controller also accepts `AUTH_SERVICE_URL` or `Auth_SERVICE` as the auth-service URL variable. `AUTH_SERVICE` is the name used in the billing setup above. The auth and billing `INTERNAL_SERVICE_SECRET` values must match. Generate a unique high-entropy value and keep it private. Without it, Razorpay order creation and provider verification may work, but auth will reject the final credit application and the API will return an account-update error.
 
-### Start dependencies and services
+The Firebase Admin credential file must not be exposed to the frontend. The browser Firebase API key is public client configuration, but it should be restricted by Firebase/Google Cloud to the intended origins and APIs.
 
-Start Redis once. MongoDB may be local or hosted at each service's `MONGO_URI`.
+## Start local services
+
+Start Redis and confirm it responds:
 
 ```bash
 docker compose -f backend/docker-compose.yml up -d redis
 docker compose -f backend/docker-compose.yml exec redis redis-cli ping
 ```
 
-The Redis check should print `PONG`. Run each process in its own terminal from the repository root:
+The Redis check should print `PONG`. Run each process in a separate terminal from the repository root:
 
 ```bash
 cd backend/services/auth && npm run dev
 cd backend/services/chat && npm run dev
 cd backend/services/agent && npm run dev
+cd backend/services/billing && npm run dev
 cd backend/gateway && npm run dev
 cd frontend && npm run dev
 ```
 
-The auth, chat, and agent services connect to MongoDB during startup. Confirm their logs show successful DB connection. The gateway and auth service must share the same Redis URL/database. Vite's proxy reads `VITE_SERVER_URL`; restart Vite after changing that value. If Vite chooses a port other than 5173, update `FRONTEND_URL` and restart the gateway.
+Set explicit `PORT` values in the service `.env` files. Several service entry points have fallback values that overlap; the table above assigns auth `8001`, chat `8002`, agent `8003`, and billing `8004`. Start databases/provider configuration before trying the features that depend on them. Vite usually listens on `5173`; if it chooses another port, update gateway `FRONTEND_URL` and restart the gateway.
 
-### Quick checks
+## Authentication and browser sessions
+
+1. The frontend signs in with Firebase Google popup or waits for Firebase to restore an existing browser user.
+2. It obtains a Firebase ID token and sends `POST /api/auth/login` with `{ "token": "..." }`.
+3. The gateway proxies auth routes to the auth service. Firebase Admin verifies the token; the verified UID is used as `firebaseId`.
+4. Auth finds or creates the MongoDB profile, creates a cryptographically random UUID, and writes `session:<UUID>` to Redis with a three-day expiry.
+5. Auth sets an HttpOnly `sessionID` cookie and returns the user. The browser sends that cookie with later API requests.
+6. For protected routes, the gateway reads and parses the Redis snapshot and forwards its user ID as `x-user-id` to downstream services.
+7. `GET /api/me` is handled by the gateway and returns its parsed snapshot without asking MongoDB.
+8. `GET /api/auth/logout` forwards the cookie to auth. Auth deletes the Redis record and clears the cookie; the frontend signs out of Firebase and resets Redux after successful server logout.
+
+The current cookie configuration is geared toward local HTTP (`secure: false`, `SameSite=Strict`). Review HTTPS, cookie domain, SameSite, and CORS settings before a production deployment. Login currently returns the MongoDB user document while `/api/me` returns the Redis snapshot, so consumer code should account for `_id` on login and `userId` on the session snapshot.
+
+## Conversation and agent behavior
+
+### Chat routes
+
+The gateway protects `/api/chat/*` and forwards the verified user ID. Chat applies ownership checks when renaming conversations, reading messages, and saving messages.
+
+| Browser route | Behavior |
+| --- | --- |
+| `POST /api/chat/create-conversation` | Create a conversation for the current user; optional title, default `New Chat` |
+| `GET /api/chat/get-conversation` | List the current user's conversations newest first |
+| `POST /api/chat/update-conversation` | Rename an owned conversation using `{ conversationId, title }` |
+| `GET /api/chat/get-messages/:conversationId` | Return ordered messages after checking ownership |
+| `POST /api/chat/save-conversation` | Save a user or assistant message; primarily called by agent service |
+
+Conversation documents include title and Mongo user ID. Message documents include conversation ID, role, content, images, optional agent, artifacts, and timestamps. Artifact/file contents can be large; MongoDB document size limits still apply.
+
+### Agent request
+
+The browser sends `POST /api/agent/chat` with `{ conversationId, prompt }`, optionally including `agent` (`auto`, `chat`, `search`, `coding`, `pdf`, `ppt`, or `image`) and image metadata. The agent service requires the forwarded user ID, validates the conversation ID, checks ownership through its memory loader, saves the user turn, runs the LangGraph workflow, and saves the response through the chat service.
+
+The automatic router selects chat, search, coding, PDF, presentation, or image generation. Search results feed into the chat node. Chat, search, PDF and presentation use the configured Groq model; coding uses OpenRouter. Search requires Tavily. Image generation prepares a prompt with a language model, calls Pollinations, and stores output in S3 when available. PDF and PPT generation upload downloadable files to S3. S3 image URLs are signed for seven days; no-key Pollinations fallback URLs are temporary.
+
+Conversation memory is cached in Redis with a 24-hour TTL and a 20-message window. MongoDB remains the persisted source for conversation and message history. Browser abort stops waiting for the result; it does not guarantee the server-side model run is cancelled.
+
+## Billing and Razorpay flow
+
+The billing API is mounted behind gateway session protection at `/api/billing`. The frontend does not currently call these routes or provide checkout UI.
+
+1. `GET /api/billing/plans` returns the catalog (`free`, `standard`, `premium`) with credits, INR price, and validity days.
+2. `POST /api/billing/orders` (also `POST /api/billing/create-payment`) accepts `{ "planId": "standard" }`. Billing reads the gateway-forwarded `x-user-id`, rejects unknown/free plans, creates a Razorpay order in paise, and records a pending Payment document in MongoDB. It returns the public Razorpay `keyId`, order details, and selected plan.
+3. The client would open Razorpay Checkout using that response and submit `razorpayOrderId`, `razorpayPaymentId`, and `razorpaySignature` to `POST /api/billing/verify-payment`.
+4. Billing checks an HMAC signature with the Razorpay secret, looks up the order for the same user, fetches the payment from Razorpay, and confirms order ID, amount, currency, and captured status.
+5. Billing marks the payment paid and calls auth's `/internal/payments/apply` endpoint with a shared service secret. Auth uses a Mongo atomic update and `processedPaymentIds` to apply a payment only once, even if the verification request is retried.
+6. `GET /api/billing/payments` returns only the current user's payment history.
+
+Payment prices are defined in rupees; Razorpay's order amount is converted to paise. The free plan is not a checkout order. Auth's `credits` and `totalCredits` are increased by paid plan credits; `plan` and `planExpireDate` are updated on fulfillment. Configure both the provider keys and the matching internal secret before accepting real payments. Use Razorpay test credentials for development.
+
+## API reference
+
+| Method | Route | Gateway handling | Downstream |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | Public proxy; Firebase token is verified by auth | Auth `/login` |
+| `GET` | `/api/auth/logout` | Public proxy; auth validates cookie/Redis | Auth `/logout` |
+| `GET` | `/api/me` | Redis session protection; handled locally | Gateway controller |
+| `POST` | `/api/chat/create-conversation` | Protected; forwards `x-user-id` | Chat service |
+| `GET` | `/api/chat/get-conversation` | Protected; forwards `x-user-id` | Chat service |
+| `POST` | `/api/chat/update-conversation` | Protected; forwards `x-user-id` | Chat service |
+| `GET` | `/api/chat/get-messages/:conversationId` | Protected; forwards `x-user-id` | Chat service |
+| `POST` | `/api/agent/chat` | Protected; forwards `x-user-id` | Agent service |
+| `GET` | `/api/billing/plans` | Protected; forwards `x-user-id` | Billing service |
+| `POST` | `/api/billing/orders` | Protected; forwards `x-user-id` | Billing service |
+| `POST` | `/api/billing/verify-payment` | Protected; forwards `x-user-id` | Billing service |
+| `GET` | `/api/billing/payments` | Protected; forwards `x-user-id` | Billing service |
+
+Auth's `/internal/payments/apply` is a service-to-service route and requires `x-internal-service-secret`; it is not a browser API.
+
+## Quick connectivity checks
+
+With services running:
 
 ```bash
 curl -i http://localhost:8000/
 curl -i http://localhost:8001/
 curl -i http://localhost:8002/
 curl -i http://localhost:8003/
+curl -i http://localhost:8004/
 curl -i http://localhost:5173/api/me
+```
+
+The `/api/me` request should return `401` without a session cookie. That confirms it reached the gateway's protected handler. Service root responses only prove that the process is reachable; they do not prove DB, Firebase, model, S3, or Razorpay connectivity.
+
+Frontend static checks:
+
+```bash
 npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
-The first five endpoints should respond. `/api/me` should return `401` without a session cookie; that proves the browser-facing request reached the gateway. Build and lint checks do not prove Firebase popup configuration or model-provider access.
-
-## Frontend structure
-
-| File or folder | Responsibility |
-| --- | --- |
-| `frontend/src/main.jsx` | Mounts React and wraps the app in Redux `Provider`. |
-| `frontend/src/App.jsx` | Runs session restoration once at startup and dispatches the resulting user. |
-| `frontend/src/pages/Home.jsx` | Owns workspace-level user actions, dialogs, notices, theme, draft and attachment state. |
-| `frontend/src/workspace/` | Sidebar, chat composer, conversation history, inspector, artifact preview, project/library views and reusable UI. |
-| `frontend/src/workspace/useConversation.js` | Loads conversation history/messages, creates conversations, sends agent requests, renames, aborts and updates UI state. |
-| `frontend/src/feature/getCurrentUser.js` | Checks `/api/me`; if unavailable, waits for Firebase restore and creates a server session when Firebase still has a user. |
-| `frontend/src/feature/getConversation.js` | Calls list, messages, rename and agent APIs. |
-| `frontend/src/feature/getMessages.js` | Older standalone message helper; the active workspace uses the abortable `getMessages` export from `getConversation.js`. |
-| `frontend/src/feature/createConversation.js` | Creates a chat conversation. |
-| `frontend/src/feature/logout.js` | Calls `GET /api/auth/logout`. |
-| `frontend/src/redux/userSlice.js` | Tracks `userdata`: `undefined` while restoring, `null` signed out, object signed in. |
-| `frontend/src/redux/conversationSlice.js` | Holds the conversation list and selected conversation in Redux. Workspace chat currently maintains its active data in `useConversation`. |
-| `frontend/utils/firebase.js` | Firebase web app, Google provider and Firebase Auth initialization. |
-| `frontend/utils/axios.js` and `frontend/vite.config.js` | Credentialed Axios client and the development `/api` proxy to the gateway. |
-
-After successful authentication the workspace is rendered. The conversation hook loads history. Users can create/select/rename conversations, send prompts, stop an in-flight request, attach small text/code files, and inspect generated artifacts. The UI includes local saved items and theme preferences. These features do not all use Redux; workspace state is primarily React state and `useConversation`.
-
-## Authentication and session flow
-
-### Sign-in
-
-1. The sign-in dialog calls Firebase `signInWithPopup(auth, googleProvider)`.
-2. The frontend gets an ID token using `firebaseUser.getIdToken()`.
-3. Axios sends `POST /api/auth/login` with `{ token }`. In development this request passes through Vite to the gateway.
-4. The gateway proxies `/api/auth/login` to the auth service's `/login` route.
-5. Firebase Admin verifies the ID token. The verified UID becomes `firebaseId`; the request cannot choose another user's UID.
-6. The auth service finds or creates a MongoDB user, generates a random UUID, and stores a JSON profile snapshot at `session:<UUID>` in Redis with a three-day expiry.
-7. The service returns the user and sets the `sessionID` cookie. The UI dispatches `setUser(user)` only after the response contains a user.
-
-If a step fails, the dialog shows a Firebase error code, HTTP status/server message, or a connection diagnostic. Closing the popup is quiet. The button unlocks after the request finishes.
-
-### Refresh
-
-1. `App.jsx` calls `getCurrentUser()`.
-2. `GET /api/me` includes the session cookie. The gateway's `protect` middleware reads `session:<sessionID>` from Redis, parses the stored JSON and attaches it to `req.user`.
-3. A valid record returns `{ user: req.user }` without a MongoDB request.
-4. On failure, `getCurrentUser()` waits for Firebase's initial auth restore. If Firebase still has a user, it calls the same `createSession` helper to issue a fresh backend session. If Firebase has no user, it returns `null` and the sign-in dialog is available.
-
-Redux's user state has three distinct values: `undefined` means restoration is pending, `null` means signed out, and an object means authenticated. Do not collapse `undefined` and `null` into a single loading check.
-
-### Logout
-
-The Settings dialog invokes the logout action. The frontend requests `GET /api/auth/logout`; the gateway forwards the cookie to the auth service. The auth service parses cookies, deletes the matching Redis key and clears the cookie. Once that succeeds, the frontend signs out of Firebase and dispatches `setUser(null)`. If server logout fails, Firebase and Redux are left signed in so a server session is not silently orphaned.
-
-## Conversation and agent flow
-
-### Conversation storage
-
-The gateway protects `/api/chat/*` using the Redis session and forwards the user ID as the `x-user-id` header. The chat service uses that ID to scope conversation list, rename, and message reads. Conversation documents store `title` and `userId`. Message documents store `conversationId`, `role` (`user` or `assistant`), `content`, and timestamps.
-
-| Browser API | Chat service behavior |
-| --- | --- |
-| `POST /api/chat/create-conversation` | Create a conversation for the authenticated user. |
-| `GET /api/chat/get-conversation` | Return that user's conversations newest first. |
-| `POST /api/chat/update-conversation` | Rename one of that user's conversations. |
-| `GET /api/chat/get-messages/:conversationId` | Return ordered messages after checking conversation ownership. |
-| `POST /api/chat/save-conversation` | Internal agent-service call that stores one user or assistant message after checking ownership. |
-
-### Agent request
-
-1. The frontend creates a conversation if needed, then posts `{ conversationId, prompt }` to `/api/agent/chat`.
-2. The gateway validates the browser's Redis session and forwards `x-user-id` to the agent service.
-3. The agent controller validates the prompt and Mongo ObjectId-shaped conversation ID. It saves the user message through the chat service.
-4. A LangGraph workflow asks a router model to select `chat`, `search`, `coding`, `pdf`, `ppt`, or `image` and runs the matching node. Search results continue through the chat node.
-5. The agent service saves the assistant response through the chat service and returns `{ conversationId, agent, ai_response }`.
-6. The frontend renders the response and refreshes persisted messages if a request fails after a conversation exists.
-
-Agent behavior depends on the configured providers and credentials. The Search agent requires `TAVILY_API_KEY`; without it, it gives the chat model an empty search context and the model is instructed not to invent current facts. Image generation uploads to the configured S3 bucket and returns a signed image URL. `POLLINATIONS_API_KEY` is optional; without it, the no-key classic image endpoint is used and may rate-limit repeated generations. The graph's agent nodes and model implementations are in `backend/services/agent/agents/`, `graph/`, and `config/`.
-
-## HTTP reference
-
-| Browser route | Gateway handling | Downstream |
-| --- | --- | --- |
-| `POST /api/auth/login` | Proxy, public | Auth `POST /login` |
-| `GET /api/auth/logout` | Proxy, public | Auth `GET /logout` |
-| `GET /api/me` | Redis session middleware + current-user controller | None |
-| `/api/chat/*` | Redis session middleware + `x-user-id` forwarding | Chat service |
-| `POST /api/agent/chat` | Redis session middleware + `x-user-id` forwarding | Agent service |
-
-The agent service also calls the chat service's `POST /save-conversation` internally. The gateway's auth proxy preserves `/login` and `/logout` subpaths.
+Backend packages currently do not define automated test scripts.
 
 ## Troubleshooting
 
-| Symptom | Check |
+| Symptom | Checks |
 | --- | --- |
-| `Cannot reach Botato server` | Confirm the gateway is listening on 8000 and Vite's `/api` proxy target matches `VITE_SERVER_URL`. Restart Vite after env/config changes. |
-| Google popup fails before any API request | Firebase web API configuration, Google provider enabled, authorized browser hostname, popup permissions and displayed Firebase error code. |
-| Login POST returns 500 | Auth logs, Firebase Admin project match, token verification, MongoDB connectivity/required profile fields, then Redis connectivity. |
-| Login returns 200 but `GET /api/me` returns 401 | Check `Set-Cookie`, browser cookie rejection, Vite/gateway proxying and whether gateway/auth point to the same Redis DB. |
-| Conversation endpoints return 401 | Session cookie/session Redis lookup, then gateway `protect` middleware. |
-| Conversation endpoints return 500 | Chat service logs and MongoDB connection; check the forwarded `x-user-id` and collection validation. |
-| Agent request returns 502 | Agent logs, provider credentials/models, chat service availability, and conversation ownership. |
-| Logout appears to do nothing | Inspect `/api/auth/logout`; the server must return success before Firebase and Redux are cleared. |
-| Workspace is signed in but conversation list is empty | Check `GET /api/chat/get-conversation` and the chat service's MongoDB database. |
+| Vite displays a gateway connection error | Check gateway port `8000`, `VITE_SERVER_URL`, and restart Vite after changing its environment. |
+| Browser CORS or cookie failure | Check exact `FRONTEND_URL`, `withCredentials`, gateway CORS credentials, browser origin, and cookie attributes. |
+| Google popup fails | Check Firebase browser config, Google provider enablement, authorized domain, popup policy, and the displayed Firebase error. |
+| Login returns `500` | Check auth logs, matching Firebase projects, service-account JSON, Firebase token, required profile fields, MongoDB, then Redis. |
+| `/api/me` stays `401` after login | Inspect the login `Set-Cookie`, browser storage policy, Vite proxy, and whether gateway/auth use the same Redis endpoint/database. |
+| Conversation list is empty or chat API returns `500` | Check chat MongoDB, `Chat_SERVICE`, gateway session, forwarded `x-user-id`, and conversation ownership. |
+| Agent returns `502` | Check agent logs, `CHAT_SERVICE`, Redis memory, MongoDB, selected provider credential/model, Tavily, and S3 when artifact storage is involved. |
+| PDF/PPT artifact generation fails | Check model credentials, S3 region/bucket/permissions, and agent logs for the failing stage. |
+| Billing service fails at startup | Check `MONGO_URI`, Razorpay key ID/secret, and service port. Its Razorpay config rejects missing keys. |
+| Order creation fails | Check Razorpay credentials/mode, network access, plan ID, and billing logs. Free plan checkout is intentionally rejected. |
+| Razorpay reports successful payment but credits are unchanged | Check matching `INTERNAL_SERVICE_SECRET` in billing and auth, the auth service URL, payment captured status, and both service logs. Retrying verification is safe because auth records processed payment IDs. |
+| Logout does not complete | Inspect `/api/auth/logout`; frontend clears Firebase/Redux only after server logout succeeds. |
 
 ## Source map
 
-| Area | Entry points |
+| Area | Key files |
 | --- | --- |
-| Frontend entry and state | `frontend/src/main.jsx`, `App.jsx`, `redux/store.js`, `redux/userSlice.js`, `redux/conversationSlice.js` |
+| Frontend boot/state | `frontend/src/main.jsx`, `App.jsx`, `redux/store.js`, `redux/userSlice.js`, `redux/conversationSlice.js` |
 | Sign-in/session/logout | `frontend/src/pages/Home.jsx`, `frontend/src/feature/getCurrentUser.js`, `frontend/src/feature/logout.js`, `frontend/utils/firebase.js` |
-| Chat UI and state | `frontend/src/workspace/Chat.jsx`, `Sidebar.jsx`, `useConversation.js`, `frontend/src/feature/getConversation.js`, `createConversation.js` |
+| Workspace chat | `frontend/src/workspace/useConversation.js`, `Chat.jsx`, `Sidebar.jsx`, `Inspector.jsx`, `Preview.jsx` |
 | Gateway | `backend/gateway/index.js`, `middleware/auth.middleware.js`, `utils/proxyWithHeaders.js` |
 | Auth | `backend/services/auth/index.js`, `routes/auth.route.js`, `controllers/auth.controller.js`, `models/user.model.js` |
 | Chat | `backend/services/chat/index.js`, `routes/chat.route.js`, `controllers/chat.controller.js`, `models/` |
-| Agent | `backend/services/agent/index.js`, `routes/agent.route.js`, `controllers/agent.controller.js`, `graph/`, `agents/` |
+| Agent | `backend/services/agent/index.js`, `controllers/agent.controller.js`, `graph/`, `agents/`, `config/` |
+| Billing | `backend/services/billing/index.js`, `routes/billing.route.js`, `controllers/billing.controller.js`, `config/plans.js`, `config/razorpay.js`, `models/payment.model.js` |
 | Shared Redis | `backend/shared/redis/redis.js`, `backend/docker-compose.yml` |
-
-## Working limits
-
-- The browser profile can be restored by Firebase even after a Redis session expires; a refresh may silently create another backend session.
-- Login and refresh responses have different user shapes: login returns the MongoDB document (`_id`), while the Redis session snapshot uses `userId`. Consumers should account for both until the API response is normalized.
-- Cookie options currently target local HTTP development (`secure: false`, `SameSite=Strict`). Production deployment needs HTTPS and reviewed cookie/origin settings.
-- The frontend build/lint and route reachability do not validate a real Google account popup, Mongo data permissions, or every third-party model.
