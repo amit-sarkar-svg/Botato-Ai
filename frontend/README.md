@@ -39,9 +39,9 @@ The Firebase browser key is public configuration. Restrict it in Google Cloud/Fi
 - `POST /api/agent/chat` accepts a prompt, conversation ID, optional agent choice, and image metadata. The agent workflow saves both user and assistant turns through the chat service.
 - Generated files and images are returned as artifacts. PDF uses the browser PDF viewer; supported office formats have previews or download behavior in the workspace.
 - The Inspector shows request, agent, result, artifact, and error activity available to the browser. It is not a server-side tracing system.
-- The Billing API exists at `/api/billing/*`, but there is currently no billing page or Razorpay checkout UI in the frontend.
+- The sidebar's bottom-left **Top up credits** action opens the plan picker, loads available plans, and starts Razorpay Checkout. Payment details are sent to the backend for signature and provider verification before the UI updates the balance.
 
-See the [system architecture](../architecture.drawio), [frontend flow diagrams](frontend.drawio), and [project guide](../PROJECT_GUIDE.md) for the complete service setup and API details.
+See the [system architecture](../architecture.drawio), [frontend flow diagrams](frontend.drawio), and [project guide](../PROJECT_GUIDE.md) for the complete service setup and API details. Paid top-ups require Razorpay keys and the shared internal secret configured in the auth and billing services.
 
 ## Useful commands
 

@@ -24,9 +24,9 @@ Open these editable files in diagrams.net or the Draw.io editor in VS Code:
 | --- | --- | --- |
 | [System architecture](architecture.drawio) | System overview | Browser/Vite/gateway, auth, chat, agent, billing, Redis, MongoDB, Firebase, model providers, and Razorpay |
 | [Backend flows](backend/backend.drawio) | Create session; read session; billing flow | Authentication lifecycle, gateway session checks, logout, Razorpay verification and credit fulfillment |
-| [Frontend flows](frontend/frontend.drawio) | Refresh; Google login | Session restoration, popup sign-in, Redux state, failures, and workspace entry |
+| [Frontend flows](frontend/frontend.drawio) | Refresh; Google login; credit top-up | Session restoration, popup sign-in, workspace entry, and Razorpay credit purchase |
 
-The billing endpoints are available from the backend, but this frontend currently has no checkout UI. The backend billing flow diagram documents the API contract and the service-to-service flow.
+The frontend includes a bottom-left credit top-up action. The backend billing service owns plan pricing and payment verification; the browser never grants credits directly.
 
 ## Runtime architecture
 
@@ -122,6 +122,7 @@ Set explicit `PORT` values in the service `.env` files. Several service entry po
 6. For protected routes, the gateway reads and parses the Redis snapshot and forwards its user ID as `x-user-id` to downstream services.
 7. `GET /api/me` is handled by the gateway and returns its parsed snapshot without asking MongoDB.
 8. `GET /api/auth/logout` forwards the cookie to auth. Auth deletes the Redis record and clears the cookie; the frontend signs out of Firebase and resets Redux after successful server logout.
+9. `GET /api/auth/profile` validates the session and reads the current MongoDB profile, including the latest credit balance. The frontend uses this after the gateway session check so an older Redis snapshot does not hide a completed top-up.
 
 The current cookie configuration is geared toward local HTTP (`secure: false`, `SameSite=Strict`). Review HTTPS, cookie domain, SameSite, and CORS settings before a production deployment. Login currently returns the MongoDB user document while `/api/me` returns the Redis snapshot, so consumer code should account for `_id` on login and `userId` on the session snapshot.
 
@@ -151,11 +152,11 @@ Conversation memory is cached in Redis with a 24-hour TTL and a 20-message windo
 
 ## Billing and Razorpay flow
 
-The billing API is mounted behind gateway session protection at `/api/billing`. The frontend does not currently call these routes or provide checkout UI.
+The billing API is mounted behind gateway session protection at `/api/billing`. The sidebar's bottom-left top-up action opens the plan picker and Razorpay Checkout.
 
 1. `GET /api/billing/plans` returns the catalog (`free`, `standard`, `premium`) with credits, INR price, and validity days.
 2. `POST /api/billing/orders` (also `POST /api/billing/create-payment`) accepts `{ "planId": "standard" }`. Billing reads the gateway-forwarded `x-user-id`, rejects unknown/free plans, creates a Razorpay order in paise, and records a pending Payment document in MongoDB. It returns the public Razorpay `keyId`, order details, and selected plan.
-3. The client would open Razorpay Checkout using that response and submit `razorpayOrderId`, `razorpayPaymentId`, and `razorpaySignature` to `POST /api/billing/verify-payment`.
+3. The frontend opens Razorpay Checkout using that response and submits `razorpayOrderId`, `razorpayPaymentId`, and `razorpaySignature` to `POST /api/billing/verify-payment` after checkout succeeds.
 4. Billing checks an HMAC signature with the Razorpay secret, looks up the order for the same user, fetches the payment from Razorpay, and confirms order ID, amount, currency, and captured status.
 5. Billing marks the payment paid and calls auth's `/internal/payments/apply` endpoint with a shared service secret. Auth uses a Mongo atomic update and `processedPaymentIds` to apply a payment only once, even if the verification request is retried.
 6. `GET /api/billing/payments` returns only the current user's payment history.
@@ -168,6 +169,7 @@ Payment prices are defined in rupees; Razorpay's order amount is converted to pa
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/login` | Public proxy; Firebase token is verified by auth | Auth `/login` |
 | `GET` | `/api/auth/logout` | Public proxy; auth validates cookie/Redis | Auth `/logout` |
+| `GET` | `/api/auth/profile` | Auth validates cookie/Redis and reads current profile | Auth `/profile` |
 | `GET` | `/api/me` | Redis session protection; handled locally | Gateway controller |
 | `POST` | `/api/chat/create-conversation` | Protected; forwards `x-user-id` | Chat service |
 | `GET` | `/api/chat/get-conversation` | Protected; forwards `x-user-id` | Chat service |

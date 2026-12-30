@@ -27,6 +27,7 @@ import Sidebar from '../workspace/Sidebar'
 import Projects from '../workspace/Projects'
 import Dialog from '../workspace/Dialog'
 import Preview from '../workspace/Preview'
+import CreditsDialog from '../workspace/CreditsDialog'
 import './Home.css'
 
 const WebsiteStudio = lazy(() => import('../workspace/WebsiteStudio'))
@@ -98,6 +99,19 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
     setAttached(null)
     setTab('activity')
     if (window.innerWidth < 850) setSidebar(false)
+  }
+  function purchasedCredits(plan) {
+    const credits = Number(user?.credits) || 0
+    const totalCredits = Number(user?.totalCredits) || credits
+    dispatch(setUser({
+      ...user,
+      credits: credits + plan.credits,
+      totalCredits: totalCredits + plan.credits,
+      plan: plan.id,
+      planExpireDate: new Date(Date.now() + plan.validityDays * 24 * 60 * 60 * 1000).toISOString(),
+    }))
+    setModal('')
+    setNotice(`${plan.credits.toLocaleString()} credits added to your account.`)
   }
   async function authenticate() {
     setBusy(true)
@@ -192,6 +206,7 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
     login: 'Sign in to Botato AI',
     rename: 'Rename conversation',
     preview: 'Artifact preview',
+    credits: 'Top up credits',
   }
   return (
     <div
@@ -305,9 +320,12 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
         <Dialog
           title={modal === 'preview' && expanded?.kind === 'website'
             ? 'Website studio'
-            : titles[modal]}
+            : modal === 'checkout'
+              ? titles.credits
+              : titles[modal]}
           close={() => setModal('')}
           wide={modal === 'preview'}
+          open={modal !== 'checkout'}
         >
           {modal === 'agents' && (
             <>
@@ -404,6 +422,14 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
                     : 'Continue with Google'}
               </button>
             </>
+          )}
+          {(modal === 'credits' || modal === 'checkout') && (
+            <CreditsDialog
+              user={user}
+              onPurchased={purchasedCredits}
+              onCheckoutStart={() => setModal('checkout')}
+              onCheckoutReturn={() => setModal('credits')}
+            />
           )}
           {modal === 'projects' && (
             <Projects

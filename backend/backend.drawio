@@ -160,7 +160,7 @@
                 <mxCell id="header" parent="1" style="fillColor=#142C4A;strokeColor=none;fontColor=#FFFFFF;fontSize=27;align=left;spacingLeft=24;html=1;fontFamily=Helvetica;" value="Backend   /   Razorpay billing and credit fulfillment&lt;br&gt;03    The gateway authenticates the caller; billing verifies the provider result before auth applies credits exactly once." vertex="1">
                     <mxGeometry height="96" width="1580" x="36" y="28" as="geometry" />
                 </mxCell>
-                <mxCell id="note" parent="1" style="fillColor=#F0F4F9;strokeColor=none;fontColor=#243E60;fontSize=16;align=left;spacingLeft=20;html=1;fontFamily=Helvetica;" value="The API is implemented, but the frontend has no checkout UI yet. Paid orders require matching RAZORPAY keys, a reachable auth service, and the same high-entropy INTERNAL_SERVICE_SECRET in billing and auth." vertex="1">
+                <mxCell id="note" parent="1" style="fillColor=#F0F4F9;strokeColor=none;fontColor=#243E60;fontSize=16;align=left;spacingLeft=20;html=1;fontFamily=Helvetica;" value="The sidebar opens the implemented checkout UI. Paid orders require matching RAZORPAY keys, a reachable auth service, and the same high-entropy INTERNAL_SERVICE_SECRET in billing and auth." vertex="1">
                     <mxGeometry height="70" width="1580" x="36" y="950" as="geometry" />
                 </mxCell>
                 <mxCell id="browser" parent="1" style="rounded=1;arcSize=12;whiteSpace=wrap;fillColor=#EAF2FF;strokeColor=#2559AC;strokeWidth=1.5;fontSize=16;fontColor=#20334B;spacing=8;html=1;fontFamily=Helvetica;" value="Browser API caller&lt;br&gt;Must have a valid session cookie&lt;br&gt;Creates order, then submits&lt;br&gt;Razorpay payment ID + signature" vertex="1">

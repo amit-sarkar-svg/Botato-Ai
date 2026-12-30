@@ -10,6 +10,7 @@ import {
   FiGrid,
   FiUsers,
   FiChevronRight,
+  FiZap,
 } from 'react-icons/fi'
 import { Brand } from './Brand'
 
@@ -140,6 +141,13 @@ export default function Sidebar({
         <button onClick={() => modal('settings')}>
           <FiSettings />
           Settings
+        </button>
+        <button className="credit-topup" onClick={() => modal(user ? 'credits' : 'login')}>
+          <FiZap />
+          Top up credits
+          {Number.isFinite(user?.credits) && (
+            <span className="credit-balance">{user.credits.toLocaleString()}</span>
+          )}
         </button>
         <button
           className="profile"

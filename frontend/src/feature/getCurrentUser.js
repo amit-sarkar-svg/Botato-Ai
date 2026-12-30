@@ -12,6 +12,12 @@ export default async function getCurrentUser() {
   try {
     const { data } = await api.get('/api/me', { timeout: 10000 })
     if (!data?.user) throw new Error('Session check returned no user')
+    try {
+      const profile = await api.get('/api/auth/profile', { timeout: 10000 })
+      if (profile.data?.user) return profile.data.user
+    } catch (error) {
+      console.warn('GET /api/auth/profile failed; using session snapshot', error.response?.status ?? error.message)
+    }
     return data.user
   } catch (error) {
     if (error.response?.status !== 401) {

@@ -1,11 +1,16 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { FiX } from 'react-icons/fi'
 
-export default function Dialog({ title, close, children, wide }) {
+export default function Dialog({ title, close, children, wide, open = true }) {
   const ref = useRef(null)
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    if (open && !dialog.open) dialog.showModal()
+    if (!open && dialog.open) dialog.close()
+  }, [open])
   useEffect(() => {
     const dialog = ref.current
-    dialog.showModal()
     return () => dialog.close()
   }, [])
   return (

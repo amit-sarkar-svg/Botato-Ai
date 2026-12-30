@@ -56,6 +56,33 @@ export const logout = async (req, res) => {
     }
 };
 
+export const getProfile = async (req, res) => {
+    const sessionID = req.cookies?.sessionID;
+    if (!sessionID) return res.status(401).json({ message: "No active session" });
+
+    try {
+        const sessionData = await redis.get(`session:${sessionID}`);
+        if (!sessionData) return res.status(401).json({ message: "Session expired" });
+
+        let session;
+        try {
+            session = JSON.parse(sessionData);
+        } catch {
+            return res.status(401).json({ message: "Invalid session" });
+        }
+        if (!session?.userId) return res.status(401).json({ message: "Invalid session" });
+
+        const user = await User.findById(session.userId)
+            .select("name email avatar credits totalCredits plan planExpireDate")
+            .lean();
+        if (!user) return res.status(404).json({ message: "User not found" });
+        return res.status(200).json({ user });
+    } catch (error) {
+        console.error("Failed to fetch user profile:", error.message);
+        return res.status(500).json({ message: "Could not fetch user profile" });
+    }
+};
+
 export const updateUserPayment = async (req, res) => {
     const configuredSecret = process.env.INTERNAL_SERVICE_SECRET;
     const suppliedSecret = req.get("x-internal-service-secret") ?? "";
