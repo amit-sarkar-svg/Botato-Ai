@@ -36,6 +36,7 @@ app.use("/api/auth",
 
 app.use("/api/agent", protect, proxyWithHeaders(process.env.Agent_SERVICE));
 app.use("/api/chat", protect, proxyWithHeaders(process.env.Chat_SERVICE));
+app.use("/api/billing", protect, proxyWithHeaders(process.env.Billing_SERVICE));
 
 app.use("/api/me", protect, getCurrentUser);
 
