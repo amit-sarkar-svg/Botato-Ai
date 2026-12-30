@@ -19,6 +19,29 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+
+    credits : {
+        type: Number,
+        default: 100
+    },
+    totalCredits : {
+        type: Number,
+        default: 100
+    },
+    plan: {
+        type: String,
+        enum: ["free", "standard", "premium"],
+        default: "free"
+    },
+    planExpireDate : {
+        type: Date,
+        default: null
+    },
+    processedPaymentIds: {
+        type: [String],
+        default: [],
+        select: false,
+    }
     
 }, {
     timestamps: true

@@ -1,13 +1,120 @@
+import crypto from "node:crypto";
+import axios from "axios";
 import Payment from "../models/payment.model.js";
-import { plans } from "../config/plans.js";
+import { getPlanById, plans } from "../config/plans.js";
+import { razorpay } from "../config/razorpay.js";
+
+const userIdFromRequest = (req) => req.get("x-user-id");
 
 export const getPlans = (_req, res) => res.status(200).json({ plans });
 
-export const getPaymentHistory = async (req, res) => {
-    const userId = req.get("x-user-id");
-    if (!userId) {
-        return res.status(401).json({ message: "Authentication required" });
+export const createOrder = async (req, res) => {
+    const userId = userIdFromRequest(req);
+    const { planId } = req.body ?? {};
+    if (!userId) return res.status(401).json({ message: "Authentication required" });
+
+    const plan = getPlanById(planId);
+    if (!plan) return res.status(400).json({ message: "Invalid plan" });
+    if (plan.price <= 0) {
+        return res.status(400).json({ message: "The free plan does not require checkout" });
     }
+
+    try {
+        const order = await razorpay.orders.create({
+            amount: Math.round(plan.price * 100),
+            currency: plan.currency,
+            receipt: crypto.randomUUID(),
+            notes: { userId, planId: plan.id },
+        });
+
+        await Payment.create({
+            userId,
+            amount: plan.price,
+            orderId: order.id,
+            currency: plan.currency,
+            credits: plan.credits,
+            plan: plan.id,
+            status: "pending",
+        });
+
+        return res.status(201).json({
+            keyId: process.env.RAZORPAY_KEY_ID,
+            order: {
+                id: order.id,
+                amount: order.amount,
+                currency: order.currency,
+            },
+            plan,
+        });
+    } catch (error) {
+        console.error("Could not create Razorpay order:", error.message);
+        return res.status(502).json({ message: "Could not create payment order" });
+    }
+};
+
+export const verifyPayment = async (req, res) => {
+    const userId = userIdFromRequest(req);
+    const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body ?? {};
+    if (!userId) return res.status(401).json({ message: "Authentication required" });
+    if (![razorpayOrderId, razorpayPaymentId, razorpaySignature].every((value) => typeof value === "string" && value.length > 0)) {
+        return res.status(400).json({ message: "Missing Razorpay payment details" });
+    }
+
+    try {
+        const payment = await Payment.findOne({ orderId: razorpayOrderId, userId });
+        if (!payment) return res.status(404).json({ message: "Payment order not found" });
+
+        const expectedSignature = crypto
+            .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+            .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+            .digest();
+        const suppliedSignature = Buffer.from(razorpaySignature, "hex");
+        if (suppliedSignature.length !== expectedSignature.length || !crypto.timingSafeEqual(expectedSignature, suppliedSignature)) {
+            return res.status(400).json({ message: "Invalid payment signature" });
+        }
+
+        const razorpayPayment = await razorpay.payments.fetch(razorpayPaymentId);
+        if (
+            razorpayPayment.order_id !== payment.orderId ||
+            razorpayPayment.amount !== Math.round(payment.amount * 100) ||
+            razorpayPayment.currency !== payment.currency ||
+            razorpayPayment.status !== "captured"
+        ) {
+            return res.status(400).json({ message: "Payment is not captured for this order" });
+        }
+
+        payment.paymentId = razorpayPayment.id;
+        payment.paymentMethod = razorpayPayment.method ?? null;
+        payment.status = "paid";
+        await payment.save();
+
+        const authServiceUrl = process.env.AUTH_SERVICE_URL || process.env.AUTH_SERVICE || process.env.Auth_SERVICE;
+        if (!authServiceUrl || !process.env.INTERNAL_SERVICE_SECRET) {
+            console.error("Auth service URL or INTERNAL_SERVICE_SECRET is not configured");
+            return res.status(503).json({ message: "Payment received; account update is temporarily unavailable" });
+        }
+
+        await axios.post(`${authServiceUrl.replace(/\/$/, "")}/internal/payments/apply`, {
+            userId: payment.userId,
+            paymentId: payment.paymentId,
+            planId: payment.plan,
+            credits: payment.credits,
+            validityDays: getPlanById(payment.plan)?.validityDays,
+        }, {
+            headers: { "x-internal-service-secret": process.env.INTERNAL_SERVICE_SECRET },
+            timeout: 10000,
+        });
+
+        return res.status(200).json({ message: "Payment verified", payment });
+    } catch (error) {
+        console.error("Could not verify/apply payment:", error.message);
+        return res.status(502).json({ message: "Payment verification or account update failed; retry verification" });
+    }
+};
+
+export const getPaymentHistory = async (req, res) => {
+    const userId = userIdFromRequest(req);
+    if (!userId) return res.status(401).json({ message: "Authentication required" });
 
     try {
         const payments = await Payment.find({ userId })
@@ -16,7 +123,7 @@ export const getPaymentHistory = async (req, res) => {
             .lean();
         return res.status(200).json({ payments });
     } catch (error) {
-        console.error("Failed to fetch payment history:", error);
+        console.error("Failed to fetch payment history:", error.message);
         return res.status(500).json({ message: "Could not fetch payment history" });
     }
 };
