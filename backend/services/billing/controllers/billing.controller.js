@@ -91,21 +91,52 @@ export const verifyPayment = async (req, res) => {
         const authServiceUrl = process.env.AUTH_SERVICE_URL || process.env.AUTH_SERVICE || process.env.Auth_SERVICE;
         if (!authServiceUrl || !process.env.INTERNAL_SERVICE_SECRET) {
             console.error("Auth service URL or INTERNAL_SERVICE_SECRET is not configured");
-            return res.status(503).json({ message: "Payment received; account update is temporarily unavailable" });
+            return res.status(503).json({
+                message: "Payment received; credit fulfillment is temporarily unavailable",
+                paymentStatus: payment.status,
+                creditStatus: payment.creditStatus,
+            });
         }
 
-        await axios.post(`${authServiceUrl.replace(/\/$/, "")}/internal/payments/apply`, {
-            userId: payment.userId,
-            paymentId: payment.paymentId,
-            planId: payment.plan,
-            credits: payment.credits,
-            validityDays: getPlanById(payment.plan)?.validityDays,
-        }, {
-            headers: { "x-internal-service-secret": process.env.INTERNAL_SERVICE_SECRET },
-            timeout: 10000,
-        });
+        const plan = getPlanById(payment.plan);
+        if (!plan) {
+            return res.status(503).json({
+                message: "Payment received; this plan is no longer available for credit fulfillment",
+                paymentStatus: payment.status,
+                creditStatus: payment.creditStatus,
+            });
+        }
 
-        return res.status(200).json({ message: "Payment verified", payment });
+        let fulfillment;
+        try {
+            fulfillment = await axios.post(`${authServiceUrl.replace(/\/$/, "")}/internal/payments/apply`, {
+                userId: payment.userId,
+                paymentId: payment.paymentId,
+                planId: payment.plan,
+                credits: payment.credits,
+                validityDays: plan.validityDays,
+            }, {
+                headers: { "x-internal-service-secret": process.env.INTERNAL_SERVICE_SECRET },
+                timeout: 10000,
+            });
+        } catch (error) {
+            console.error("Payment captured but credit fulfillment failed:", error.message);
+            return res.status(503).json({
+                message: "Payment received; credit fulfillment is pending. Retry verification shortly.",
+                paymentStatus: payment.status,
+                creditStatus: payment.creditStatus,
+            });
+        }
+
+        payment.creditStatus = "applied";
+        payment.creditsAppliedAt = payment.creditsAppliedAt || new Date();
+        await payment.save();
+
+        return res.status(200).json({
+            message: "Payment verified and credits applied",
+            payment,
+            user: fulfillment.data?.user,
+        });
     } catch (error) {
         console.error("Could not verify/apply payment:", error.message);
         return res.status(502).json({ message: "Payment verification or account update failed; retry verification" });
@@ -119,7 +150,7 @@ export const getPaymentHistory = async (req, res) => {
     try {
         const payments = await Payment.find({ userId })
             .sort({ createdAt: -1 })
-            .select("amount orderId currency paymentId credits plan status paymentMethod createdAt updatedAt")
+            .select("amount orderId currency paymentId credits plan status creditStatus creditsAppliedAt paymentMethod createdAt updatedAt")
             .lean();
         return res.status(200).json({ payments });
     } catch (error) {

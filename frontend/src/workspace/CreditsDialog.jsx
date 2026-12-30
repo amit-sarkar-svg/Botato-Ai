@@ -111,9 +111,9 @@ export default function CreditsDialog({ user, onPurchased, onCheckoutStart, onCh
     setPendingVerification({ payment, plan })
     setError('')
     try {
-      await verifyPaymentRequest(payment)
+      const result = await verifyPaymentRequest(payment)
       setPendingVerification(null)
-      onPurchased(plan)
+      onPurchased(plan, result?.user)
     } catch (verifyError) {
       setError(errorMessage(verifyError, 'Payment verification failed. Retry verification before starting another purchase.'))
     } finally {

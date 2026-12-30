@@ -35,6 +35,15 @@ const paymentSchema = new mongoose.Schema({
         enum: ["pending", "paid", "failed", "refunded"],
         default: "pending",
     },
+    creditStatus: {
+        type: String,
+        enum: ["pending", "applied"],
+        default: "pending",
+    },
+    creditsAppliedAt: {
+        type: Date,
+        default: null,
+    },
     paymentMethod: {
         type: String,
         default: null,

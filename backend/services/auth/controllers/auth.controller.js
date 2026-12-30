@@ -100,7 +100,7 @@ export const updateUserPayment = async (req, res) => {
         typeof userId !== "string" ||
         !/^[a-f\d]{24}$/i.test(userId) ||
         typeof paymentId !== "string" || !paymentId ||
-        typeof planId !== "string" || !planId ||
+        !["standard", "premium"].includes(planId) ||
         !Number.isInteger(credits) || credits <= 0 ||
         !Number.isInteger(validityDays) || validityDays <= 0
     ) {
@@ -119,13 +119,15 @@ export const updateUserPayment = async (req, res) => {
                 $addToSet: { processedPaymentIds: paymentId },
             },
             { new: true, runValidators: true },
-        );
+        ).select("credits totalCredits plan planExpireDate");
 
-        if (updatedUser) return res.status(200).json({ message: "Payment applied", user: updatedUser });
+        if (updatedUser) {
+            return res.status(200).json({ message: "Payment applied", alreadyApplied: false, user: updatedUser });
+        }
 
-        const userExists = await User.exists({ _id: userId });
-        if (!userExists) return res.status(404).json({ message: "User not found" });
-        return res.status(200).json({ message: "Payment was already applied" });
+        const user = await User.findById(userId).select("credits totalCredits plan planExpireDate");
+        if (!user) return res.status(404).json({ message: "User not found" });
+        return res.status(200).json({ message: "Payment was already applied", alreadyApplied: true, user });
 
     } catch (error) {
         console.error("Failed to apply payment to user:", error.message);

@@ -100,15 +100,16 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
     setTab('activity')
     if (window.innerWidth < 850) setSidebar(false)
   }
-  function purchasedCredits(plan) {
+  function purchasedCredits(plan, account) {
     const credits = Number(user?.credits) || 0
     const totalCredits = Number(user?.totalCredits) || credits
     dispatch(setUser({
       ...user,
-      credits: credits + plan.credits,
-      totalCredits: totalCredits + plan.credits,
-      plan: plan.id,
-      planExpireDate: new Date(Date.now() + plan.validityDays * 24 * 60 * 60 * 1000).toISOString(),
+      ...(account || {}),
+      credits: account?.credits ?? credits + plan.credits,
+      totalCredits: account?.totalCredits ?? totalCredits + plan.credits,
+      plan: account?.plan ?? plan.id,
+      planExpireDate: account?.planExpireDate ?? new Date(Date.now() + plan.validityDays * 24 * 60 * 60 * 1000).toISOString(),
     }))
     setModal('')
     setNotice(`${plan.credits.toLocaleString()} credits added to your account.`)
