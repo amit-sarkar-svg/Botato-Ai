@@ -21,6 +21,9 @@ const router = async (state) => {
   if (state.file?.mimetype?.startsWith("image/")) {
     return { ...state, agent: "imageAnalysis" };
   }
+  if (state.hasPdfContext) {
+    return { ...state, agent: "pdfrag" };
+  }
 
   const llm = getModel("router");
   const prompt = `Choose the best task agent for this request. Return one lowercase name only.

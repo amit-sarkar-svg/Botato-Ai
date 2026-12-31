@@ -11,6 +11,7 @@ const agentState = Annotation.Root({
     searchFailed: Annotation(),
     artifacts: Annotation(),
     file: Annotation(),
+    hasPdfContext: Annotation(),
 })
 
 export default agentState

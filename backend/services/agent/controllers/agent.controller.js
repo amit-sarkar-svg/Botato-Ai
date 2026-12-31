@@ -3,6 +3,7 @@ import axios from "axios";
 import graph from "../graph/graph.js";
 import routeAgent from "../graph/router.js";
 import { addMessage, getMemory } from "../config/memory.js";
+import redis from "../../../shared/redis/redis.js";
 import { deductCredits, refundCredits } from "../utils/deductCredits.js";
 
 const validAgents = new Set(["auto", "chat", "search", "coding", "pdf", "pdfrag", "ppt", "image", "imageAnalysis"]);
@@ -53,10 +54,21 @@ export async function agent(req, res) {
     let requestCompleted = false;
     try {
         // Check ownership before charging or saving any content.
-        await getMemory(conversationId, userId);
+        const memory = await getMemory(conversationId, userId);
+        const pdfMarker = !req.file
+            ? await redis.get(`rag:pdf:${userId}:${conversationId}`).catch(() => null)
+            : null;
+        const hasPdfContext = !req.file && (pdfMarker === "1" || memory.some(
+            (message) => message.role === "user" && /(?:^|\n)Attached PDF:/i.test(message.content),
+        ));
 
         // Resolve Auto before charging so the selected agent's actual price is used.
-        const routed = await routeAgent({ prompt: prompt.trim(), agent: selectedAgent, file: req.file });
+        const routed = await routeAgent({
+            prompt: prompt.trim(),
+            agent: selectedAgent,
+            file: req.file,
+            hasPdfContext,
+        });
         const resolvedAgent = validAgents.has(routed?.agent) && routed.agent !== "auto"
             ? routed.agent
             : "chat";
@@ -74,6 +86,7 @@ export async function agent(req, res) {
             agent: resolvedAgent,
             images: inputImages,
             file: req.file,
+            hasPdfContext,
         });
         const responseText = result?.ai_response;
         if (typeof responseText !== "string" || !responseText.trim()) {

@@ -156,7 +156,7 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
       [
         draft.trim(),
         attached && (attached.file
-          ? 'Attached file: ' + attached.name
+          ? (attached.file.type === 'application/pdf' ? 'Attached PDF: ' : 'Attached image: ') + attached.name
           : 'Attached file: ' + attached.name + '\n' + attached.text),
       ]
         .filter(Boolean)
