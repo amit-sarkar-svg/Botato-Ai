@@ -61,6 +61,7 @@ export default function CreditsDialog({ user, onPurchased, onCheckoutStart, onCh
         throw new Error('The billing service returned an incomplete payment order.')
       }
 
+      let paymentFailureMessage = ''
       const checkout = new window.Razorpay({
         key: data.keyId,
         amount: data.order.amount,
@@ -78,6 +79,7 @@ export default function CreditsDialog({ user, onPurchased, onCheckoutStart, onCh
           ondismiss: () => {
             setCheckoutPlan('')
             onCheckoutReturn()
+            if (paymentFailureMessage) setError(paymentFailureMessage)
           },
         },
         handler: async (result) => {
@@ -92,10 +94,10 @@ export default function CreditsDialog({ user, onPurchased, onCheckoutStart, onCh
       })
 
       checkout.on('payment.failed', (event) => {
-        setError(event.error?.description || 'Payment was not completed. Please try again.')
-        checkout.close()
-        setCheckoutPlan('')
-        onCheckoutReturn()
+        // Razorpay keeps Checkout open after a failed attempt so the customer
+        // can retry or choose another method. Closing here made every failure
+        // look like a cancelled purchase and prevented that retry.
+        paymentFailureMessage = event.error?.description || 'Payment was not completed. You can retry or choose another payment method.'
       })
       onCheckoutStart()
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -115,7 +117,10 @@ export default function CreditsDialog({ user, onPurchased, onCheckoutStart, onCh
       setPendingVerification(null)
       onPurchased(plan, result?.user)
     } catch (verifyError) {
-      setError(errorMessage(verifyError, 'Payment verification failed. Retry verification before starting another purchase.'))
+      const timedOut = verifyError.code === 'ECONNABORTED' || /timeout/i.test(verifyError.message || '')
+      setError(timedOut
+        ? 'Payment verification is taking longer than usual. Your payment may already be captured; retry verification safely before starting another purchase.'
+        : errorMessage(verifyError, 'Payment verification failed. Retry verification before starting another purchase.'))
     } finally {
       setCheckoutPlan('')
     }

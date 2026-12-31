@@ -73,6 +73,17 @@ export const verifyPayment = async (req, res) => {
             return res.status(400).json({ message: "Invalid payment signature" });
         }
 
+        // A previous verification may have applied the credits even if the
+        // browser timed out before receiving the response. Preserve safe retries
+        // without repeating the Razorpay lookup or credit fulfillment.
+        if (payment.creditStatus === "applied" && payment.paymentId === razorpayPaymentId) {
+            return res.status(200).json({
+                message: "Payment was already verified and credits were applied",
+                payment,
+                alreadyApplied: true,
+            });
+        }
+
         const razorpayPayment = await razorpay.payments.fetch(razorpayPaymentId);
         if (
             razorpayPayment.order_id !== payment.orderId ||
