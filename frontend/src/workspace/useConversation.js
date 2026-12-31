@@ -74,7 +74,7 @@ export function useConversation(user) {
     }
   }
 
-  async function send(prompt, agent = 'auto') {
+  async function send(prompt, agent = 'auto', file = null) {
     if (!user || run.current || loading || !prompt.trim()) return
     const controller = (run.current = new AbortController())
     let current = id
@@ -111,6 +111,7 @@ export function useConversation(user) {
       const reply = await sendMessage(
         { conversationId: current, prompt, agent },
         controller.signal,
+        file,
       )
       dispatch(
         addMessage({

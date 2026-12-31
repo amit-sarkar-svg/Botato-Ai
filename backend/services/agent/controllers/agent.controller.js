@@ -5,7 +5,7 @@ import routeAgent from "../graph/router.js";
 import { addMessage, getMemory } from "../config/memory.js";
 import { deductCredits, refundCredits } from "../utils/deductCredits.js";
 
-const validAgents = new Set(["auto", "chat", "search", "coding", "pdf", "ppt", "image"]);
+const validAgents = new Set(["auto", "chat", "search", "coding", "pdf", "pdfrag", "ppt", "image", "imageAnalysis"]);
 
 const normalizeImages = (images) =>
     Array.isArray(images)
@@ -56,7 +56,7 @@ export async function agent(req, res) {
         await getMemory(conversationId, userId);
 
         // Resolve Auto before charging so the selected agent's actual price is used.
-        const routed = await routeAgent({ prompt: prompt.trim(), agent: selectedAgent });
+        const routed = await routeAgent({ prompt: prompt.trim(), agent: selectedAgent, file: req.file });
         const resolvedAgent = validAgents.has(routed?.agent) && routed.agent !== "auto"
             ? routed.agent
             : "chat";
@@ -73,6 +73,7 @@ export async function agent(req, res) {
             userId,
             agent: resolvedAgent,
             images: inputImages,
+            file: req.file,
         });
         const responseText = result?.ai_response;
         if (typeof responseText !== "string" || !responseText.trim()) {

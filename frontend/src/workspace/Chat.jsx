@@ -123,6 +123,15 @@ export default function Chat({
     const file = e.target.files[0]
     e.target.value = ''
     if (!file) return
+    const binaryType = file.type === 'application/pdf' || file.type.startsWith('image/')
+    if (binaryType) {
+      if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type))
+        return notify('Choose a PDF, PNG, JPEG, or WebP file.')
+      if (file.size > 10 * 1024 * 1024)
+        return notify('Choose a PDF or image up to 10 MB.')
+      setAttached({ name: file.name, file })
+      return
+    }
     if (
       file.size > 32000 ||
       !/\.(txt|md|json|csv|js|jsx|ts|tsx|css|html|py|yaml|yml)$/i.test(
@@ -325,7 +334,7 @@ export default function Chat({
             <button
               type="button"
               className="icon"
-              title="Attach text or code to prompt (32 KB)"
+              title="Attach text, code, PDF, or image"
               onClick={() => upload.current.click()}
             >
               <FiPaperclip />
@@ -334,7 +343,7 @@ export default function Chat({
               ref={upload}
               type="file"
               hidden
-              accept=".txt,.md,.json,.csv,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml"
+              accept=".txt,.md,.json,.csv,.js,.jsx,.ts,.tsx,.css,.html,.py,.yaml,.yml,.pdf,image/png,image/jpeg,image/webp"
               onChange={attach}
             />
             <span className="divider" />

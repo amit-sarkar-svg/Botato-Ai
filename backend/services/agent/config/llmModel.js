@@ -30,6 +30,12 @@ const getModel = (agent) => {
         case "pdf":
             return groq;
 
+        case "imageAnalysis":
+            return gemini;
+
+        case "pdfrag":
+            return groq;
+
         case "ppt":
             return groq;
     

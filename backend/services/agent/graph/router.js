@@ -1,73 +1,49 @@
 import getModel from "../config/llmModel.js";
 
-const router = async (state) => {
+const normalizeAgent = (value) => {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (normalized === "imageanalysis") return "imageAnalysis";
+  return ["chat", "search", "coding", "pdf", "pdfrag", "ppt", "image", "imageAnalysis"].includes(value)
+    ? value
+    : null;
+};
 
-  if (state.agent && state.agent!=="auto") {
-    return {
-      ...state,
-      agent: state.agent,
-    };
+const router = async (state) => {
+  const requested = normalizeAgent(state.agent);
+  if (requested && requested !== "auto") {
+    return { ...state, agent: requested };
+  }
+
+  // Uploaded files route by their parsed MIME type before text classification.
+  if (state.file?.mimetype === "application/pdf") {
+    return { ...state, agent: "pdfrag" };
+  }
+  if (state.file?.mimetype?.startsWith("image/")) {
+    return { ...state, agent: "imageAnalysis" };
   }
 
   const llm = getModel("router");
-  const prompt = `you are an agent router.
-    Available agents:
-    - chat
-    - search
-    - coding
-    - pdf
-    - ppt
-    - image
+  const prompt = `Choose the best task agent for this request. Return one lowercase name only.
+Available agents: chat, search, coding, pdf, pdfrag, ppt, image, imageAnalysis.
+- chat: general conversation, explanations, learning, questions
+- search: current information, news, recent developments, web lookup
+- coding: writing, debugging, reviewing, or explaining code
+- pdf: create a new PDF document
+- pdfrag: answer questions about an uploaded PDF
+- ppt: create or outline a presentation
+- image: generate an image
+- imageAnalysis: analyze an uploaded image
 
-    Rules:
-    chat:
-    general conversation,
-    explanations,
-    learning,
-    questions,
-
-    search:
-    current events,
-    latest information,
-    news,
-    recent developments,
-    internet lookup,
-
-    coding:
-    writing, debugging, reviewing, or explaining code,
-    programming tasks,
-
-    pdf:
-    creating, editing, summarizing, or extracting content from PDF files,
-
-    ppt:
-    creating, editing, or outlining presentations and slide decks,
-
-    image:
-    generating, editing, or analyzing images,
-
-    Return only one word:
-    chat
-    search
-    coding
-    pdf
-    ppt
-    image
-
-    User Query: ${state.prompt}`;
+User request: ${state.prompt}`;
 
   const response = await llm.invoke(prompt);
   const content = Array.isArray(response?.content)
     ? response.content.map((part) => part?.text ?? "").join(" ")
     : response?.content;
-  const selected = String(content ?? "")
-    .trim()
-    .toLowerCase()
-    .match(/\b(chat|search|coding|pdf|ppt|image)\b/)?.[1];
-
+  const match = String(content ?? "").trim().match(/\b(chat|search|coding|pdf|pdfrag|ppt|image|imageanalysis)\b/i)?.[1];
   return {
     ...state,
-    agent: selected || "chat",
+    agent: normalizeAgent(match) || "chat",
   };
 };
 

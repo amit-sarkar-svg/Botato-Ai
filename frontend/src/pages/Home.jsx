@@ -155,7 +155,9 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
       override ||
       [
         draft.trim(),
-        attached && 'Attached file: ' + attached.name + '\n' + attached.text,
+        attached && (attached.file
+          ? 'Attached file: ' + attached.name
+          : 'Attached file: ' + attached.name + '\n' + attached.text),
       ]
         .filter(Boolean)
         .join('\n\n')
@@ -164,7 +166,7 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
       setAttached(null)
     }
     setTab('activity')
-    const ok = await chat.send(prompt, selectedAgent)
+    const ok = await chat.send(prompt, selectedAgent, attached?.file)
     if (ok && Number.isFinite(ok.credits)) {
       dispatch(setUser({ ...user, credits: ok.credits }))
     }

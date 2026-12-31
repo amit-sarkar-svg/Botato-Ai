@@ -9,8 +9,10 @@ const creditCosts = Object.freeze({
     search: 1,
     coding: 5,
     pdf: 5,
+    pdfrag: 5,
     ppt: 5,
     image: 5,
+    imageAnalysis: 5,
 });
 
 const internalServiceAuthorized = (req) => {
