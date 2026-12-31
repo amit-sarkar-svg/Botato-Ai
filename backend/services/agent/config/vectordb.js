@@ -1,5 +1,8 @@
 import { PineconeStore } from "@langchain/pinecone";
 import embeddings from "./embeddings.js";
+import dotenv from "dotenv";
+
+dotenv.config();
 
 const vectorStore = async (namespace) => {
   const apiKey = process.env.PINECONE_API_KEY;

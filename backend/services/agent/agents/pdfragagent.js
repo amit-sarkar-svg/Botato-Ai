@@ -1,11 +1,15 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { promisify } from "node:util";
-import fs from "node:fs/promises";
+import fs from "fs";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import getModel from "../config/llmModel.js";
 import vectorStore from "../config/vectordb.js";
 import redis from "../../../shared/redis/redis.js";
+import {PDFparse} from "pdf-parse";
+import { RecursiveCharacterTextSplitter } from "@langchain/text-splitter";
+import { deduplicate } from "@langchain/core/utils";
+
 
 const execFileAsync = promisify(execFile);
 const MAX_EXTRACTED_CHARS = 80_000;
@@ -56,12 +60,10 @@ const pdfragAgent = async (state) => {
     let extractedText = "";
     if (file) {
       await fs.access(file.path);
-      // Use an argument array (no shell) and bounded output for uploaded files.
-      const { stdout } = await execFileAsync("pdftotext", ["-layout", file.path, "-"], {
-        timeout: 15_000,
-        maxBuffer: 2 * 1024 * 1024,
-      });
-      extractedText = stdout.trim().slice(0, MAX_EXTRACTED_CHARS);
+      // Use pdf-parse library for PDF text extraction
+      const pdfBuffer = await fs.readFile(file.path);
+      const pdfData = await PDFparse(pdfBuffer);
+      extractedText = pdfData.text.trim();
       if (!extractedText) {
         return {
           ...state,
@@ -91,7 +93,7 @@ const pdfragAgent = async (state) => {
         await redis.set(`rag:pdf:${state.userId}:${state.conversationId}`, "1", "EX", 30 * 24 * 60 * 60);
       }
       const matches = await store.similaritySearch(query, 5);
-      context = matches
+      context = deduplicate(matches)
         .map((document) => `[${document.metadata?.source || "PDF"}, page ${document.metadata?.page || "?"}]\n${document.pageContent}`)
         .join("\n\n");
       if (!context.trim()) throw new Error("PDF retrieval returned no matching passages.");
@@ -104,7 +106,8 @@ const pdfragAgent = async (state) => {
           ai_response: "I couldn't retrieve the PDF that was attached earlier. Please attach it again and retry.",
         };
       }
-      context = extractedText.slice(0, 24_000);
+      state.hasPdfContext = true;
+      context = deduplicate(extractedText.slice(0, 24_000));
     }
 
     const response = await getModel("pdfrag").invoke([
