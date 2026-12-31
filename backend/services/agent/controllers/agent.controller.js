@@ -55,10 +55,10 @@ export async function agent(req, res) {
     try {
         // Check ownership before charging or saving any content.
         const memory = await getMemory(conversationId, userId);
-        const pdfMarker = !req.file
+        const pdfContext = !req.file
             ? await redis.get(`rag:pdf:${userId}:${conversationId}`).catch(() => null)
             : null;
-        const hasPdfContext = !req.file && (pdfMarker === "1" || memory.some(
+        const hasPdfContext = !req.file && (Boolean(pdfContext) || memory.some(
             (message) => message.role === "user" && /(?:^|\n)Attached PDF:/i.test(message.content),
         ));
 
@@ -68,6 +68,7 @@ export async function agent(req, res) {
             agent: selectedAgent,
             file: req.file,
             hasPdfContext,
+            pdfContext,
         });
         const resolvedAgent = validAgents.has(routed?.agent) && routed.agent !== "auto"
             ? routed.agent

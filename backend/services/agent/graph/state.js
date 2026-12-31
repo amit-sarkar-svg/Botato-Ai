@@ -12,6 +12,7 @@ const agentState = Annotation.Root({
     artifacts: Annotation(),
     file: Annotation(),
     hasPdfContext: Annotation(),
+    pdfContext: Annotation(),
 })
 
 export default agentState

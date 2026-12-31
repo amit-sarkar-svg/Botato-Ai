@@ -128,7 +128,7 @@ const saveConversation = async (req, res) => {
             typeof content !== "string" ||
             !content.trim() ||
             (agent !== undefined &&
-                !["chat", "search", "coding", "pdf", "ppt", "image"].includes(agent))
+                !["chat", "search", "coding", "pdf", "pdfrag", "ppt", "image", "imageAnalysis"].includes(agent))
         ) {
             return res.status(400).json({ message: "Provide a valid conversation, role, and message." });
         }

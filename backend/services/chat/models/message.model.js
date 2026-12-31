@@ -39,7 +39,7 @@ const messageSchema = new mongoose.Schema({
     },
     agent: {
         type: String,
-        enum: ["chat", "search", "coding", "pdf", "ppt", "image"],
+        enum: ["chat", "search", "coding", "pdf", "pdfrag", "ppt", "image", "imageAnalysis"],
         required: false
     },
     images: {

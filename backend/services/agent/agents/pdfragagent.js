@@ -66,7 +66,7 @@ const pdfragAgent = async (state) => {
   }
 
   try {
-    let extractedText = "";
+    let extractedText = typeof state.pdfContext === "string" ? state.pdfContext : "";
     if (file) {
       await fs.access(file.path);
       // Use an argument array (no shell) and bounded output for uploaded files.
@@ -81,6 +81,19 @@ const pdfragAgent = async (state) => {
           agent: "pdfrag",
           ai_response: "I couldn't extract readable text from that PDF. It may be scanned; try a text-based PDF or provide the relevant pages as images.",
         };
+      }
+      // Preserve the extracted source for later turns. Uploaded files are
+      // deleted by the route once this request finishes, so a marker alone
+      // cannot support follow-up questions if vector search is unavailable.
+      if (state.userId && state.conversationId) {
+        await redis.set(
+          `rag:pdf:${state.userId}:${state.conversationId}`,
+          extractedText,
+          "EX",
+          30 * 24 * 60 * 60,
+        ).catch((error) => {
+          console.warn("Could not cache extracted PDF text:", error.message);
+        });
       }
     }
 
@@ -101,7 +114,6 @@ const pdfragAgent = async (state) => {
           metadata: { ...chunk.metadata, userId: state.userId, documentHash },
         }));
         await store.addDocuments(documents, { ids });
-        await redis.set(`rag:pdf:${state.userId}:${state.conversationId}`, "1", "EX", 30 * 24 * 60 * 60);
       }
       const matches = await store.similaritySearch(query, 5);
       context = uniqueDocuments(matches)
