@@ -41,6 +41,16 @@ const userSchema = new mongoose.Schema({
         type: [String],
         default: [],
         select: false,
+    },
+    processedCreditCharges: {
+        type: [String],
+        default: [],
+        select: false,
+    },
+    refundedCreditCharges: {
+        type: [String],
+        default: [],
+        select: false,
     }
     
 }, {

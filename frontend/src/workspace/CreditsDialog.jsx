@@ -136,6 +136,7 @@ export default function CreditsDialog({ user, onPurchased, onCheckoutStart, onCh
         </span>
       </div>
       <p>Choose a top-up. Credits are added after Razorpay confirms the payment.</p>
+      <p className="credit-usage">Chat and search use 1 credit per request. Coding, PDF, presentation, and image tasks use 5. Auto mode charges for the task it selects.</p>
       {loading && <div className="credits-state" role="status">Loading plans…</div>}
       {!loading && paidPlans.length > 0 && (
         <div className="credit-plans">

@@ -83,10 +83,10 @@ Create ignored `.env` files in the locations below. `.env`, `.env.*`, and Fireba
 | `backend/services/auth/.env` | `PORT=8001`; `MONGO_URI=<auth-database-uri>`; `REDIS_URL=redis://localhost:6379`; `INTERNAL_SERVICE_SECRET=<long-random-shared-secret>` |
 | `backend/services/auth/serviceAccountKey.json` | Firebase Admin service account for the same Firebase project as the browser app; ignored by Git |
 | `backend/services/chat/.env` | `PORT=8002`; `MONGO_URI=<chat-database-uri>` |
-| `backend/services/agent/.env` | `PORT=8003`; `MONGO_URI=<agent-database-uri>`; `REDIS_URL=redis://localhost:6379`; `CHAT_SERVICE=http://localhost:8002`; `GROQ_API_KEY`; `OPENROUTER_API_KEY`; `TAVILY_API_KEY`; `AWS_REGION`; `AWS_BUCKET_NAME`; AWS credentials or an instance/task role; optional `POLLINATIONS_API_KEY` |
+| `backend/services/agent/.env` | `PORT=8003`; `MONGO_URI=<agent-database-uri>`; `REDIS_URL=redis://localhost:6379`; `CHAT_SERVICE=http://localhost:8002`; `AUTH_SERVICE=http://localhost:8001`; `INTERNAL_SERVICE_SECRET=<same-secret-as-auth-and-billing>`; `GROQ_API_KEY`; `OPENROUTER_API_KEY`; `TAVILY_API_KEY`; `AWS_REGION`; `AWS_BUCKET_NAME`; AWS credentials or an instance/task role; optional `POLLINATIONS_API_KEY` |
 | `backend/services/billing/.env` | `PORT=8004`; `MONGO_URI=<billing-database-uri>`; `RAZORPAY_KEY_ID`; `RAZORPAY_KEY_SECRET`; `AUTH_SERVICE=http://localhost:8001`; the same `INTERNAL_SERVICE_SECRET` value as auth |
 
-The billing controller also accepts `AUTH_SERVICE_URL` or `Auth_SERVICE` as the auth-service URL variable. `AUTH_SERVICE` is the name used in the billing setup above. The auth and billing `INTERNAL_SERVICE_SECRET` values must match. Generate a unique high-entropy value and keep it private. Without it, Razorpay order creation and provider verification may work, but auth will reject the final credit application and the API will return an account-update error.
+Billing and the agent service also accept `AUTH_SERVICE_URL` or `Auth_SERVICE` as the auth-service URL variable. `AUTH_SERVICE` is used in the service setup above. The auth, agent, and billing `INTERNAL_SERVICE_SECRET` values must match. Generate a unique high-entropy value and keep it private. Without it, the agent rejects requests before running a model and billing cannot finish credit fulfillment.
 
 The Firebase Admin credential file must not be exposed to the frontend. The browser Firebase API key is public client configuration, but it should be restricted by Firebase/Google Cloud to the intended origins and APIs.
 
@@ -148,6 +148,10 @@ The browser sends `POST /api/agent/chat` with `{ conversationId, prompt }`, opti
 
 The automatic router selects chat, search, coding, PDF, presentation, or image generation. Search results feed into the chat node. Chat, search, PDF and presentation use the configured Groq model; coding uses OpenRouter. Search requires Tavily. Image generation prepares a prompt with a language model, calls Pollinations, and stores output in S3 when available. PDF and PPT generation upload downloadable files to S3. S3 image URLs are signed for seven days; no-key Pollinations fallback URLs are temporary.
 
+Before each accepted agent run, the agent service checks conversation ownership, resolves the selected mode, and asks auth to atomically deduct credits. Chat and search cost 1 credit; coding, PDF, PPT, and image requests cost 5 credits. Auto routing is charged at the resolved agent's rate. Insufficient balance returns HTTP `402` before the user message is saved or the specialist runs. If the downstream run or persistence fails after debit, the agent requests an idempotent refund. Successful responses include the remaining credit balance, which the frontend applies to the signed-in user's sidebar balance.
+
+Auth exposes `POST /internal/credits/deduct` and `POST /internal/credits/refund` for service-to-service calls. Both require `x-internal-service-secret`. Deduction uses one MongoDB conditional update to prevent concurrent requests from taking the balance below zero; operation IDs make retries safe. Refunds are also idempotent and are accepted only for a recorded charge. These internal routes are not browser APIs.
+
 Conversation memory is cached in Redis with a 24-hour TTL and a 20-message window. MongoDB remains the persisted source for conversation and message history. Browser abort stops waiting for the result; it does not guarantee the server-side model run is cancelled.
 
 ## Billing and Razorpay flow
@@ -181,7 +185,7 @@ Payment prices are defined in rupees; Razorpay's order amount is converted to pa
 | `POST` | `/api/billing/verify-payment` | Protected; forwards `x-user-id` | Billing service |
 | `GET` | `/api/billing/payments` | Protected; forwards `x-user-id` | Billing service |
 
-Auth's `/internal/payments/apply` is a service-to-service route and requires `x-internal-service-secret`; it is not a browser API.
+Auth's `/internal/payments/apply`, `/internal/credits/deduct`, and `/internal/credits/refund` routes are service-to-service routes and require `x-internal-service-secret`; they are not browser APIs.
 
 ## Quick connectivity checks
 
@@ -222,6 +226,8 @@ Backend packages currently do not define automated test scripts.
 | Billing service fails at startup | Check `MONGO_URI`, Razorpay key ID/secret, and service port. Its Razorpay config rejects missing keys. |
 | Order creation fails | Check Razorpay credentials/mode, network access, plan ID, and billing logs. Free plan checkout is intentionally rejected. |
 | Razorpay reports successful payment but credits are unchanged | Check matching `INTERNAL_SERVICE_SECRET` in billing and auth, the auth service URL, payment captured status, and both service logs. Retrying verification is safe because auth records processed payment IDs. |
+| Agent returns `402` | Check the user's `credits` and selected agent cost (chat/search 1; coding/PDF/PPT/image 5), then use the sidebar top-up action if needed. |
+| Agent reports credit accounting unavailable | Check that auth and agent are running, `AUTH_SERVICE` points to auth, and both have the same `INTERNAL_SERVICE_SECRET`. |
 | Logout does not complete | Inspect `/api/auth/logout`; frontend clears Firebase/Redux only after server logout succeeds. |
 
 ## Source map

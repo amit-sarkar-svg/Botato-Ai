@@ -165,6 +165,9 @@ function Workspace({ user, draft, setDraft, attached, setAttached }) {
     }
     setTab('activity')
     const ok = await chat.send(prompt, selectedAgent)
+    if (ok && Number.isFinite(ok.credits)) {
+      dispatch(setUser({ ...user, credits: ok.credits }))
+    }
     if (!ok && !regenerate) setDraft((value) => value || prompt)
     const generatedFiles = ok
       ? collectArtifacts([

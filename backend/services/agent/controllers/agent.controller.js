@@ -1,6 +1,9 @@
+import crypto from "node:crypto";
 import axios from "axios";
 import graph from "../graph/graph.js";
+import routeAgent from "../graph/router.js";
 import { addMessage, getMemory } from "../config/memory.js";
+import { deductCredits, refundCredits } from "../utils/deductCredits.js";
 
 const validAgents = new Set(["auto", "chat", "search", "coding", "pdf", "ppt", "image"]);
 
@@ -12,12 +15,8 @@ const normalizeImages = (images) =>
                 if (!value || typeof value.url !== "string") return null;
                 return {
                     url: value.url,
-                    ...(typeof value.name === "string"
-                        ? { name: value.name.slice(0, 200) }
-                        : {}),
-                    ...(typeof value.description === "string"
-                        ? { description: value.description }
-                        : {}),
+                    ...(typeof value.name === "string" ? { name: value.name.slice(0, 200) } : {}),
+                    ...(typeof value.description === "string" ? { description: value.description } : {}),
                 };
             })
             .filter(Boolean)
@@ -41,6 +40,7 @@ export async function agent(req, res) {
 
     const selectedAgent = validAgents.has(requestedAgent) ? requestedAgent : "auto";
     const inputImages = normalizeImages(req.body?.images);
+    const operationId = crypto.randomUUID();
     const save = (role, content, images = [], agent = undefined, artifacts = []) =>
         axios.post(
             `${process.env.CHAT_SERVICE}/save-conversation`,
@@ -48,9 +48,22 @@ export async function agent(req, res) {
             { headers: { "x-user-id": userId }, timeout: 15000 },
         );
 
+    let debit;
+    let chargedAgent;
+    let requestCompleted = false;
     try {
-        // Loading verifies conversation ownership before any message is written.
+        // Check ownership before charging or saving any content.
         await getMemory(conversationId, userId);
+
+        // Resolve Auto before charging so the selected agent's actual price is used.
+        const routed = await routeAgent({ prompt: prompt.trim(), agent: selectedAgent });
+        const resolvedAgent = validAgents.has(routed?.agent) && routed.agent !== "auto"
+            ? routed.agent
+            : "chat";
+
+        chargedAgent = resolvedAgent;
+        debit = await deductCredits(userId, resolvedAgent, operationId);
+
         await save("user", prompt, inputImages);
         await addMessage(conversationId, userId, "user", prompt, inputImages);
 
@@ -58,32 +71,19 @@ export async function agent(req, res) {
             prompt: prompt.trim(),
             conversationId,
             userId,
-            agent: selectedAgent,
+            agent: resolvedAgent,
             images: inputImages,
         });
         const responseText = result?.ai_response;
         if (typeof responseText !== "string" || !responseText.trim()) {
-            return res.status(502).json({ message: "The selected agent returned no reply." });
+            throw new Error("The selected agent returned no reply.");
         }
 
         const responseImages = normalizeImages(result.images);
-        const responseArtifacts = Array.isArray(result.artifacts)
-            ? result.artifacts
-            : [];
-        await save(
-            "assistant",
-            responseText,
-            responseImages,
-            result.agent,
-            responseArtifacts,
-        );
-        await addMessage(
-            conversationId,
-            userId,
-            "assistant",
-            responseText,
-            responseImages,
-        );
+        const responseArtifacts = Array.isArray(result.artifacts) ? result.artifacts : [];
+        await save("assistant", responseText, responseImages, result.agent, responseArtifacts);
+        await addMessage(conversationId, userId, "assistant", responseText, responseImages);
+        requestCompleted = true;
 
         return res.json({
             conversationId,
@@ -91,9 +91,35 @@ export async function agent(req, res) {
             ai_response: responseText,
             images: responseImages,
             artifacts: responseArtifacts,
+            credits: debit.user?.credits,
+            creditsCharged: debit.charged,
         });
     } catch (error) {
+        let refunded = false;
+        // A timeout can happen after auth commits the debit but before its reply
+        // reaches this service, so use the same operation ID to safely probe/refund.
+        if ((debit || error.status === 503) && chargedAgent && !requestCompleted) {
+            try {
+                await refundCredits(userId, chargedAgent, operationId);
+                refunded = true;
+            } catch (refundError) {
+                console.error("Could not refund credits after agent failure:", refundError.message);
+            }
+        }
+
         console.error("Agent request failed:", error.message);
-        return res.status(502).json({ message: "Could not complete the agent request." });
+        if (error.status === 402 || error.status === 403) {
+            return res.status(error.status).json(error.details || { message: error.message });
+        }
+        if (error.status === 503 && !debit) {
+            return res.status(503).json({ message: error.message });
+        }
+        return res.status(502).json({
+            message: refunded
+                ? "Could not complete the agent request. The credits were restored. Please retry."
+                : debit
+                    ? "Could not complete the agent request. Credit refund could not be confirmed; retry shortly or contact support."
+                    : "Could not complete the agent request.",
+        });
     }
 }

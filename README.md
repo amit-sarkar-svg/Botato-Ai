@@ -75,7 +75,7 @@ All requests use the gateway. Protected routes require the `sessionID` cookie cr
 | `POST` | `/api/billing/verify-payment` | Verify `{ "razorpayOrderId", "razorpayPaymentId", "razorpaySignature" }` and apply credits |
 | `GET` | `/api/billing/payments` | Read the signed-in user's payment history |
 
-The bottom-left **Top up credits** action opens the plan picker and Razorpay Checkout. `POST /api/billing/create-payment` is also supported as an alias for order creation. Razorpay order creation is for paid plans; the free plan does not use checkout. To apply paid credits, the auth and billing services must share `INTERNAL_SERVICE_SECRET`.
+The bottom-left **Top up credits** action opens the plan picker and Razorpay Checkout. Agent requests deduct credits by selected agent type; the free plan starts with 100 credits. Auth, agent, and billing must share `INTERNAL_SERVICE_SECRET`. `POST /api/billing/create-payment` is also supported as an alias for order creation.
 
 ## Development checks
 
