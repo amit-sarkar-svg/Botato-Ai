@@ -1,14 +1,12 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { promisify } from "node:util";
-import fs from "fs";
+import fs from "node:fs/promises";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
+import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import getModel from "../config/llmModel.js";
 import vectorStore from "../config/vectordb.js";
 import redis from "../../../shared/redis/redis.js";
-import {PDFparse} from "pdf-parse";
-import { RecursiveCharacterTextSplitter } from "@langchain/text-splitter";
-import { deduplicate } from "@langchain/core/utils";
 
 
 const execFileAsync = promisify(execFile);
@@ -16,27 +14,38 @@ const MAX_EXTRACTED_CHARS = 80_000;
 const CHUNK_SIZE = 1_200;
 const CHUNK_OVERLAP = 180;
 
-const splitIntoChunks = (text, fileName) => {
+const splitIntoChunks = async (text, fileName) => {
   const chunks = [];
   const pages = text.split("\f");
+  const splitter = new RecursiveCharacterTextSplitter({
+    chunkSize: CHUNK_SIZE,
+    chunkOverlap: CHUNK_OVERLAP,
+  });
   for (const [pageIndex, rawPage] of pages.entries()) {
     const page = rawPage.trim();
     if (!page) continue;
-    let start = 0;
-    while (start < page.length) {
-      const end = Math.min(start + CHUNK_SIZE, page.length);
-      const content = page.slice(start, end).trim();
-      if (content) {
-        chunks.push({
-          pageContent: content,
-          metadata: { source: fileName, page: pageIndex + 1, chunk: chunks.length },
-        });
-      }
-      if (end === page.length) break;
-      start = end - CHUNK_OVERLAP;
-    }
+    const pageChunks = await splitter.createDocuments([page], [{
+      source: fileName,
+      page: pageIndex + 1,
+    }]);
+    pageChunks.forEach((chunk) => {
+      chunks.push({
+        ...chunk,
+        metadata: { ...chunk.metadata, chunk: chunks.length },
+      });
+    });
   }
   return chunks;
+};
+
+const uniqueDocuments = (documents) => {
+  const seen = new Set();
+  return documents.filter((document) => {
+    const key = String(document.pageContent ?? "").replace(/\s+/g, " ").trim();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 };
 
 const pdfragAgent = async (state) => {
@@ -60,10 +69,12 @@ const pdfragAgent = async (state) => {
     let extractedText = "";
     if (file) {
       await fs.access(file.path);
-      // Use pdf-parse library for PDF text extraction
-      const pdfBuffer = await fs.readFile(file.path);
-      const pdfData = await PDFparse(pdfBuffer);
-      extractedText = pdfData.text.trim();
+      // Use an argument array (no shell) and bounded output for uploaded files.
+      const { stdout } = await execFileAsync("pdftotext", ["-layout", file.path, "-"], {
+        timeout: 15_000,
+        maxBuffer: 2 * 1024 * 1024,
+      });
+      extractedText = stdout.trim().slice(0, MAX_EXTRACTED_CHARS);
       if (!extractedText) {
         return {
           ...state,
@@ -82,7 +93,7 @@ const pdfragAgent = async (state) => {
       const namespace = `u-${state.userId}-c-${state.conversationId}`;
       const store = await vectorStore(namespace);
       if (file) {
-        const chunks = splitIntoChunks(extractedText, file.originalname || "uploaded.pdf");
+        const chunks = await splitIntoChunks(extractedText, file.originalname || "uploaded.pdf");
         const documentHash = createHash("sha256").update(await fs.readFile(file.path)).digest("hex");
         const ids = chunks.map((_chunk, index) => `${documentHash}-${index}`);
         const documents = chunks.map((chunk) => ({
@@ -93,7 +104,7 @@ const pdfragAgent = async (state) => {
         await redis.set(`rag:pdf:${state.userId}:${state.conversationId}`, "1", "EX", 30 * 24 * 60 * 60);
       }
       const matches = await store.similaritySearch(query, 5);
-      context = deduplicate(matches)
+      context = uniqueDocuments(matches)
         .map((document) => `[${document.metadata?.source || "PDF"}, page ${document.metadata?.page || "?"}]\n${document.pageContent}`)
         .join("\n\n");
       if (!context.trim()) throw new Error("PDF retrieval returned no matching passages.");
@@ -106,8 +117,7 @@ const pdfragAgent = async (state) => {
           ai_response: "I couldn't retrieve the PDF that was attached earlier. Please attach it again and retry.",
         };
       }
-      state.hasPdfContext = true;
-      context = deduplicate(extractedText.slice(0, 24_000));
+      context = extractedText.slice(0, 24_000);
     }
 
     const response = await getModel("pdfrag").invoke([
