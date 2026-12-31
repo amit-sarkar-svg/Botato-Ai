@@ -21,7 +21,7 @@ const router = async (state) => {
   if (state.file?.mimetype?.startsWith("image/")) {
     return { ...state, agent: "imageAnalysis" };
   }
-  if (state.hasPdfContext) {
+  if (state.hasRagContext) {
     return { ...state, agent: "pdfrag" };
   }
 
@@ -32,7 +32,7 @@ Available agents: chat, search, coding, pdf, pdfrag, ppt, image, imageAnalysis.
 - search: current information, news, recent developments, web lookup
 - coding: writing, debugging, reviewing, or explaining code
 - pdf: create a new PDF document
-- pdfrag: answer questions about an uploaded PDF
+- pdfrag: answer questions about previously uploaded PDF or image content
 - ppt: create or outline a presentation
 - image: generate an image
 - imageAnalysis: analyze an uploaded image

@@ -55,11 +55,15 @@ export async function agent(req, res) {
     try {
         // Check ownership before charging or saving any content.
         const memory = await getMemory(conversationId, userId);
-        const pdfContext = !req.file
-            ? await redis.get(`rag:pdf:${userId}:${conversationId}`).catch(() => null)
-            : null;
-        const hasPdfContext = !req.file && (Boolean(pdfContext) || memory.some(
-            (message) => message.role === "user" && /(?:^|\n)Attached PDF:/i.test(message.content),
+        let ragContext = null;
+        if (!req.file) {
+            ragContext = await redis.get(`rag:context:${userId}:${conversationId}`).catch(() => null);
+            if (!ragContext) {
+                ragContext = await redis.get(`rag:pdf:${userId}:${conversationId}`).catch(() => null);
+            }
+        }
+        const hasRagContext = !req.file && (Boolean(ragContext) || memory.some(
+            (message) => message.role === "user" && /(?:^|\n)Attached (?:PDF|image):/i.test(message.content),
         ));
 
         // Resolve Auto before charging so the selected agent's actual price is used.
@@ -67,8 +71,7 @@ export async function agent(req, res) {
             prompt: prompt.trim(),
             agent: selectedAgent,
             file: req.file,
-            hasPdfContext,
-            pdfContext,
+            hasRagContext,
         });
         const resolvedAgent = validAgents.has(routed?.agent) && routed.agent !== "auto"
             ? routed.agent
@@ -87,7 +90,8 @@ export async function agent(req, res) {
             agent: resolvedAgent,
             images: inputImages,
             file: req.file,
-            hasPdfContext,
+            hasRagContext,
+            ragContext,
         });
         const responseText = result?.ai_response;
         if (typeof responseText !== "string" || !responseText.trim()) {

@@ -57,16 +57,16 @@ const pdfragAgent = async (state) => {
       ai_response: "Attach a PDF and tell me what you would like me to find or summarize.",
     };
   }
-  if (!file && !state.hasPdfContext) {
+  if (!file && !state.hasRagContext) {
     return {
       ...state,
       agent: "pdfrag",
-      ai_response: "Attach a PDF in this conversation before asking questions about it.",
+      ai_response: "Attach a PDF or image in this conversation before asking questions about it.",
     };
   }
 
   try {
-    let extractedText = typeof state.pdfContext === "string" ? state.pdfContext : "";
+    let extractedText = typeof state.ragContext === "string" ? state.ragContext : "";
     if (file) {
       await fs.access(file.path);
       // Use an argument array (no shell) and bounded output for uploaded files.
@@ -87,12 +87,12 @@ const pdfragAgent = async (state) => {
       // cannot support follow-up questions if vector search is unavailable.
       if (state.userId && state.conversationId) {
         await redis.set(
-          `rag:pdf:${state.userId}:${state.conversationId}`,
+          `rag:context:${state.userId}:${state.conversationId}`,
           extractedText,
           "EX",
           30 * 24 * 60 * 60,
         ).catch((error) => {
-          console.warn("Could not cache extracted PDF text:", error.message);
+          console.warn("Could not cache extracted document text:", error.message);
         });
       }
     }
