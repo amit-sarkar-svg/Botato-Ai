@@ -1323,3 +1323,104 @@ dialog input {
     display: none;
   }
 }
+
+/* Workspace motion: short, quiet transitions keep state changes easy to follow. */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes slide-in-left {
+  from { opacity: .7; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes slide-in-right {
+  from { opacity: .7; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(8px) scale(.975); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes orbit-drift {
+  0%, 100% { transform: translateY(-50%) rotate(-20deg); }
+  50% { transform: translateY(calc(-50% - 5px)) rotate(-18deg); }
+}
+@keyframes dot-pulse {
+  0%, 100% { opacity: .65; scale: .88; }
+  50% { opacity: 1; scale: 1.12; }
+}
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+
+.sidebar { animation: slide-in-left .24s cubic-bezier(.2,.7,.2,1) both; }
+.hero-copy { animation: rise-in .48s cubic-bezier(.2,.7,.2,1) both; }
+.orbit { animation: orbit-drift 7s ease-in-out infinite; }
+.orbit i { animation: dot-pulse 2.6s ease-in-out infinite; }
+.orbit i:nth-last-child(2) { animation-delay: .7s; }
+.orbit i:last-child { animation-delay: 1.35s; }
+.suggestions button { transition: transform .2s ease, border-color .2s ease, background-color .2s ease, box-shadow .2s ease; }
+.suggestions button:hover { box-shadow: 0 9px 24px #0002; }
+.suggestions button:active { transform: translateY(0) scale(.985); }
+.suggestions button:nth-child(2) { animation-delay: .06s; }
+.suggestions button:nth-child(3) { animation-delay: .12s; }
+.landing .suggestions button { animation: rise-in .35s ease both; }
+.landing .suggestions button:nth-child(2) { animation-delay: .07s; }
+.landing .suggestions button:nth-child(3) { animation-delay: .14s; }
+.tile-icon { transition: transform .2s ease, filter .2s ease; }
+.suggestions button:hover .tile-icon { transform: translateY(-2px) rotate(-4deg); filter: brightness(1.12); }
+.sidebar nav button, .account > button, .history button, .icon, .inspect-toggle, .mode-chip,
+.tabs button, .response-actions button, .preview footer button, .studio-file-tabs button,
+.studio-run, .credit-plan, .theme-options button, .primary, .send {
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease,
+    transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.sidebar nav button:hover, .account > button:hover, .history button:not(:disabled):hover,
+.tabs button:hover, .theme-options button:hover { transform: translateX(2px); }
+.brand-mark { transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease; }
+.brand:hover .brand-mark { transform: rotate(-7deg) scale(1.06); box-shadow: 0 5px 16px #a78bfa35, inset 0 1px 0 #fff7; }
+.nucleus { animation: dot-pulse 4s ease-in-out infinite; }
+.main { animation: rise-in .28s ease both; }
+.message { animation: rise-in .28s cubic-bezier(.2,.7,.2,1) both; }
+.message:nth-child(2n) { animation-delay: .025s; }
+.message-images img { transition: filter .2s ease, transform .25s ease; }
+.message-image-link:hover img { transform: scale(1.012); filter: brightness(1.04); }
+.inspector { transition: width .24s cubic-bezier(.2,.7,.2,1), padding .24s ease; }
+.tabs button { position: relative; }
+.tabs button[aria-pressed='true'] { box-shadow: 0 1px 5px #0002; }
+.timeline li { animation: rise-in .24s ease both; }
+.timeline li:nth-child(2) { animation-delay: .04s; }
+.timeline li:nth-child(3) { animation-delay: .08s; }
+.preview, .codeblock { transition: border-color .18s ease, box-shadow .18s ease; }
+.preview:hover, .codeblock:hover { border-color: color-mix(in srgb, var(--accent) 25%, var(--border)); }
+.credit-plan { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.credit-plan:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); box-shadow: 0 8px 20px #0002; }
+.credits-icon { transition: transform .22s ease; }
+.credits-summary:hover .credits-icon { transform: rotate(-6deg) scale(1.06); }
+.toast, .session { animation: toast-in .22s cubic-bezier(.2,.7,.2,1) both; }
+.skeleton { background: linear-gradient(100deg, var(--surface) 25%, color-mix(in srgb, var(--surface) 68%, var(--accent)) 45%, var(--surface) 65%); background-size: 220% 100%; animation: shimmer 1.5s ease-in-out infinite; }
+.thinking span, .working .dot { animation: dot-pulse 1.25s ease-in-out infinite; }
+.dialog-inner { animation: pop-in .2s cubic-bezier(.2,.7,.2,1) both; }
+dialog[open] { animation: pop-in .22s cubic-bezier(.2,.7,.2,1) both; }
+dialog::backdrop { animation: backdrop-in .2s ease both; }
+@keyframes backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+.graph-node { transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.graph-node:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); box-shadow: 0 6px 16px #0002; }
+.website-studio { animation: rise-in .25s ease both; }
+.studio-preview-pane { transition: border-color .2s ease; }
+.studio-preview-pane:focus-within, .studio-editor-pane:focus-within { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
+.scrim { animation: backdrop-in .18s ease both; }
+
+@media (max-width: 1199px) {
+  .inspector:not(.collapsed) { animation: slide-in-right .24s cubic-bezier(.2,.7,.2,1) both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit, .orbit i, .nucleus, .sidebar, .main, .hero-copy, .suggestions button,
+  .message, .timeline li, .toast, .session, .dialog-inner, dialog[open], .website-studio,
+  .scrim, .inspector { animation: none !important; }
+}
